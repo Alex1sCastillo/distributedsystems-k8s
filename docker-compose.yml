@@ -183,13 +183,13 @@ services:
   app1:
     build: ./application
     environment: &application-environment
-      DB_HOST: galera1
-      DB_PORT: 3306
+      DB_HOST: proxysql
+      DB_PORT: 6033
       DB_NAME: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
       DB_USER: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
       DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
-      MONGO_HOST: mongodb
-      MONGO_PORT: 27017
+      MONGO_HOSTS: mongo1:27017,mongo2:27017,mongo3:27017
+      MONGO_REPLICA_SET: rs0
       MONGO_DB: ${MONGO_DB_NAME:?Set MONGO_DB_NAME in .env}
       MONGO_USER: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
       MONGO_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
@@ -238,32 +238,164 @@ services:
       - ./database/catalog.sql:/app/database/catalog.sql:ro
     restart: "no"
     depends_on:
-      galera1:
+      proxysql:
         condition: service_healthy
-      mongodb:
-        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     networks:
       - database
 
-  mongodb:
+
+  mongo-keyfile-init:
+    image: alpine:3.20
+    command:
+      - /bin/sh
+      - -c
+      - |
+        apk add --no-cache openssl
+        mkdir -p /keyfile
+        if [ ! -s /keyfile/mongo-keyfile ]; then
+          openssl rand -base64 756 > /keyfile/mongo-keyfile
+          chown 999:999 /keyfile/mongo-keyfile
+          chmod 400 /keyfile/mongo-keyfile
+        else
+          echo "Keyfile existente: se conserva la clave actual"
+        fi
+        chown 999:999 /keyfile/mongo-keyfile
+        chmod 400 /keyfile/mongo-keyfile
+    volumes:
+      - mongo-keyfile:/keyfile
+    restart: "no"
+
+  mongo1:
     image: mongo:8
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/keyfile/mongo-keyfile", "--bind_ip_all"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
     volumes:
-      - mongodb-data:/data/db
+      - mongo1-data:/data/db
+      - mongo-keyfile:/keyfile:ro
+    depends_on:
+      mongo-keyfile-init:
+        condition: service_completed_successfully
     healthcheck:
       test:
-        [
-          "CMD-SHELL",
-          "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1",
-        ]
+        ["CMD-SHELL", "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 30s
+    restart: unless-stopped
+    networks:
+      - database
+
+  mongo2:
+    image: mongo:8
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/keyfile/mongo-keyfile", "--bind_ip_all"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+    volumes:
+      - mongo2-data:/data/db
+      - mongo-keyfile:/keyfile:ro
+    depends_on:
+      mongo-keyfile-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        ["CMD-SHELL", "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - database
+
+  mongo3:
+    image: mongo:8
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/keyfile/mongo-keyfile", "--bind_ip_all"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+    volumes:
+      - mongo3-data:/data/db
+      - mongo-keyfile:/keyfile:ro
+    depends_on:
+      mongo-keyfile-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        ["CMD-SHELL", "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - database
+
+  mongo-init:
+    image: mongo:8
+    environment:
+      MONGO_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+    depends_on:
+      mongo1:
+        condition: service_healthy
+      mongo2:
+        condition: service_healthy
+      mongo3:
+        condition: service_healthy
+    command:
+      - /bin/sh
+      - -c
+      - |
+        until mongosh "mongodb://$${MONGO_ROOT_USERNAME}:$${MONGO_ROOT_PASSWORD}@mongo1:27017/admin?authSource=admin" --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1; do
+          sleep 2
+        done
+        mongosh "mongodb://$${MONGO_ROOT_USERNAME}:$${MONGO_ROOT_PASSWORD}@mongo1:27017/admin?authSource=admin" --quiet --eval '
+          try {
+            rs.status()
+          } catch (e) {
+            rs.initiate({
+              _id: "rs0",
+              members: [
+                { _id: 0, host: "mongo1:27017" },
+                { _id: 1, host: "mongo2:27017" },
+                { _id: 2, host: "mongo3:27017" }
+              ]
+            })
+          }
+        '
+        until mongosh "mongodb://$${MONGO_ROOT_USERNAME}:$${MONGO_ROOT_PASSWORD}@mongo1:27017/admin?authSource=admin&replicaSet=rs0" --quiet --eval 'db.hello().isWritablePrimary' | grep true; do
+          sleep 2
+        done
+    restart: "no"
+    networks:
+      - database
+
+  proxysql:
+    image: proxysql/proxysql:2.7.3
+    restart: unless-stopped
+    volumes:
+      - proxysql-data:/var/lib/proxysql
+    healthcheck:
+      test: ["CMD", "/usr/bin/mysql", "-h", "127.0.0.1", "-P", "6032", "-u", "admin", "-padmin", "-e", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      galera1:
+        condition: service_healthy
+      galera2:
+        condition: service_healthy
+      galera3:
+        condition: service_healthy
     networks:
       - database
 
@@ -374,7 +506,10 @@ services:
       - galera1
       - galera2
       - galera3
-      - mongodb
+      - mongo1
+      - mongo2
+      - mongo3
+      - mongo-init
       - redis
     networks:
       - edge
@@ -382,9 +517,14 @@ services:
       - database
 
 volumes:
+  proxysql-data:
   galera1-data:
   galera2-data:
   galera3-data:
+  mongo1-data:
+  mongo2-data:
+  mongo3-data:
+  mongo-keyfile:
   mongodb-data:
 
 networks:

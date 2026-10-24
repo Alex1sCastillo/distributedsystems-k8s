@@ -21,16 +21,21 @@ const pool = mysql.createPool({
   connectionLimit: 10,
 });
 
+
+const mongoHosts = required("MONGO_HOSTS");
+const mongoReplicaSet = required("MONGO_REPLICA_SET");
+
 const mongo = new MongoClient(
-  `mongodb://${required("MONGO_HOST")}:${Number(process.env.MONGO_PORT || 27017)}/${encodeURIComponent(required("MONGO_DB"))}`,
+  `mongodb://${mongoHosts}/${encodeURIComponent(required("MONGO_DB"))}?replicaSet=${encodeURIComponent(mongoReplicaSet)}&authSource=admin`,
   {
     auth: {
       username: required("MONGO_USER"),
       password: required("MONGO_PASSWORD"),
     },
-    authSource: "admin",
+    serverSelectionTimeoutMS: 10000,
   },
 );
+
 const redis = createClient({
   socket: {
     host: required("REDIS_HOST"),
@@ -89,7 +94,7 @@ const start = async () => {
 
       if (request.method === "GET" && pathname === "/health") {
         await Promise.all([pool.query("SELECT 1"), mongo.db().command({ ping: 1 }), redis.ping()]);
-        sendJson(response, 200, { status: "ok" }, [...trace, "galera1", "mongodb", "redis"]);
+        sendJson(response, 200, { status: "ok" }, [...trace, "proxysql", "mongodb", "redis"]);
         return;
       }
 
@@ -111,7 +116,7 @@ const start = async () => {
           return;
         }
         trace[trace.length - 1] = "redis (cache miss)";
-        trace.push("galera1");
+        trace.push("proxysql");
         const [products] = await pool.execute(
           "SELECT id, sku, name, description, price FROM products ORDER BY price ASC, id ASC LIMIT 10",
         );
@@ -166,7 +171,7 @@ const start = async () => {
         ) {
           throw new HttpError(400, "Provide reviewer, rating (1-5), and comment within the allowed lengths");
         }
-        trace.push("galera1 (product lookup)");
+        trace.push("proxysql (product lookup)");
         const [matches] = await pool.execute("SELECT 1 FROM products WHERE sku = ? LIMIT 1", [
           reviewMatch[1],
         ]);

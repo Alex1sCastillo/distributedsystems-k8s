@@ -32,17 +32,23 @@ const connectToMariaDb = async () => {
   throw new Error("MariaDB connection retry limit reached");
 };
 
+
 const connection = await connectToMariaDb();
+
+const mongoHosts = required("MONGO_HOSTS");
+const mongoReplicaSet = required("MONGO_REPLICA_SET");
+
 const mongo = new MongoClient(
-  `mongodb://${required("MONGO_HOST")}:${Number(process.env.MONGO_PORT || 27017)}/${encodeURIComponent(required("MONGO_DB"))}`,
+  `mongodb://${mongoHosts}/${encodeURIComponent(required("MONGO_DB"))}?replicaSet=${encodeURIComponent(mongoReplicaSet)}&authSource=admin`,
   {
     auth: {
       username: required("MONGO_USER"),
       password: required("MONGO_PASSWORD"),
     },
-    authSource: "admin",
+    serverSelectionTimeoutMS: 10000,
   },
 );
+
 
 try {
   const schema = await readFile(new URL("./database/catalog.sql", import.meta.url), "utf8");

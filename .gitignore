@@ -24,3 +24,8 @@ credentials.json
 backups/
 **/backups/
 
+# macOS
+.DS_Store
+
+# Galera local state and backup files
+galera1-grastate-backup.dat
