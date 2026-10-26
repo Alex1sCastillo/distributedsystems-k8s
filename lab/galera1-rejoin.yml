@@ -1,0 +1,6 @@
+# Levanta galera1 como nodo normal (sin fundar un cluster nuevo).
+# Se usa para reincorporarlo cuando galera2 y galera3 siguen vivos.
+services:
+  galera1:
+    environment:
+      MARIADB_GALERA_CLUSTER_BOOTSTRAP: "no"

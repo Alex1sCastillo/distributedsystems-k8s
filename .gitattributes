@@ -1,0 +1,9 @@
+# Fuerza saltos de linea LF en todos los equipos (Windows, Mac y Linux).
+# Sin esto, Git en Windows convierte los archivos a CRLF y se rompen los scripts
+# y las configuraciones que se copian a contenedores Linux
+# (por ejemplo keepalived/check-haproxy.sh).
+* text=auto eol=lf
+*.sh text eol=lf
+*.jpg binary
+*.jpeg binary
+*.png binary
