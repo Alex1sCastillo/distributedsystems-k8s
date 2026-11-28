@@ -1,22 +1,16 @@
-# Estado de OpenTofu.
-# En este laboratorio el estado vive en la laptop (archivo local, ignorado por git) porque los nodos
-# estan en una red de casa y no hay un bucket compartido. OpenTofu bloquea el archivo mientras aplica.
+# Estado remoto con bloqueo (plan, fase 1). El estado se guarda como Secret del propio cluster
+# (kube-system/tfstate-default-store-dev, cifrado en etcd por secrets-encryption) y OpenTofu toma un
+# Lease de Kubernetes como candado mientras hace plan o apply. Asi la laptop y el runner de CI comparten
+# el mismo estado sin pisarse.
 #
-# Este backend local solo se usa para CREAR el cluster (no puede guardar el estado en un cluster que
-# todavia no existe). Despues, la guia (paso 6.5) migra el estado al backend "kubernetes" con bloqueo:
-# ver backend-kubernetes.tf.example. En un entorno con nube, la alternativa es un bucket S3 compatible
-# (AWS S3, Cloudflare R2, MinIO) con bloqueo nativo:
-#
-# terraform {
-#   backend "s3" {
-#     bucket       = "store-tofu-state"
-#     key          = "dev/terraform.tfstate"
-#     region       = "us-east-1"
-#     use_lockfile = true
-#   }
-# }
+# Se activa DESPUES de crear el cluster (guia, paso 6.5), porque este backend vive dentro del cluster:
+#   cp backend.tf backend-local.tf.example
+#   cp backend-kubernetes.tf.example backend.tf
+#   tofu init -migrate-state -force-copy
 terraform {
-  backend "local" {
-    path = "terraform.tfstate"
+  backend "kubernetes" {
+    secret_suffix = "store-dev"
+    namespace     = "kube-system"
+    config_path   = "~/.kube/k3s-lab.yaml"
   }
 }
