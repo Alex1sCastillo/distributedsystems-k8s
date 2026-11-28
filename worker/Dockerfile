@@ -1,11 +1,11 @@
 # Imagen del worker de colas. Se construye desde la raiz del repo para poder copiar messaging/schemas.
 # Base fijada por version exacta (Dependabot propone las actualizaciones).
-FROM node:22.23.5-alpine3.24 AS deps
+FROM node:26.13.1-alpine3.24 AS deps
 WORKDIR /app
 COPY worker/package.json worker/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
-FROM node:22.23.5-alpine3.24
+FROM node:26.13.1-alpine3.24
 ENV NODE_ENV=production
 WORKDIR /app
 # Sin npm/npx/corepack/yarn en la imagen final (solo hacen falta para instalar; Trivy reporta sus CVEs).
