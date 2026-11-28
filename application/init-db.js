@@ -1,55 +1,35 @@
+// Inicializa el esquema del catalogo (MariaDB) y los indices/datos de ejemplo de resenas (MongoDB).
+// Es idempotente: se puede ejecutar muchas veces. En Kubernetes corre como Job (catalog-init).
 import { readFile } from "node:fs/promises";
-import { MongoClient } from "mongodb";
 import mysql from "mysql2/promise";
+import { loadConfig } from "./src/config.js";
+import { createMongo } from "./src/clients.js";
+import { sleep } from "./src/util.js";
 
-const required = (name) => {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`Missing required environment variable: ${name}`);
-  }
-  return value;
-};
+// El init no necesita Redis ni RabbitMQ: se rellenan valores para que loadConfig no falle.
+const config = loadConfig({ REDIS_HOST: "unused", ...process.env, AMQP_HOST: "" });
 
 const connectToMariaDb = async () => {
-  for (let attempt = 1; attempt <= 30; attempt += 1) {
+  for (let attempt = 1; attempt <= 60; attempt += 1) {
     try {
       return await mysql.createConnection({
-        host: required("DB_HOST"),
-        port: Number(process.env.DB_PORT || 3306),
-        database: required("DB_NAME"),
-        user: required("DB_USER"),
-        password: required("DB_PASSWORD"),
+        host: config.db.host,
+        port: config.db.port,
+        database: config.db.database,
+        user: config.db.user,
+        password: config.db.password,
         multipleStatements: true,
       });
     } catch (error) {
-      if (!["ECONNREFUSED", "ETIMEDOUT", "EHOSTUNREACH"].includes(error.code) || attempt === 30) {
-        throw error;
-      }
-      console.log(`MariaDB is not ready; retrying (${attempt}/30)`);
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      if (attempt === 60) throw error;
+      console.log(`MariaDB is not ready (${error.code || error.message}); retrying (${attempt}/60)`);
+      await sleep(5000);
     }
   }
   throw new Error("MariaDB connection retry limit reached");
 };
 
-
 const connection = await connectToMariaDb();
-
-const mongoHosts = required("MONGO_HOSTS");
-const mongoReplicaSet = required("MONGO_REPLICA_SET");
-
-const mongo = new MongoClient(
-  `mongodb://${mongoHosts}/${encodeURIComponent(required("MONGO_DB"))}?replicaSet=${encodeURIComponent(mongoReplicaSet)}&authSource=admin`,
-  {
-    auth: {
-      username: required("MONGO_USER"),
-      password: required("MONGO_PASSWORD"),
-    },
-    serverSelectionTimeoutMS: 10000,
-  },
-);
-
-
 try {
   const schema = await readFile(new URL("./database/catalog.sql", import.meta.url), "utf8");
   await connection.query(schema);
@@ -58,38 +38,35 @@ try {
   await connection.end();
 }
 
+const mongo = createMongo(config.mongo);
 try {
-  await mongo.connect();
-  const reviews = mongo.db(required("MONGO_DB")).collection("product_reviews");
+  for (let attempt = 1; attempt <= 60; attempt += 1) {
+    try {
+      await mongo.connect();
+      break;
+    } catch (error) {
+      if (attempt === 60) throw error;
+      console.log(`MongoDB is not ready (${error.message}); retrying (${attempt}/60)`);
+      await sleep(5000);
+    }
+  }
+  const reviews = mongo.db(config.mongo.database).collection("product_reviews");
   await reviews.createIndex({ sku: 1, createdAt: -1 });
-  await reviews.updateOne(
-    { sampleId: "sample-st-001" },
-    {
-      $setOnInsert: {
-        sampleId: "sample-st-001",
-        sku: "ST-001",
-        reviewer: "Alex",
-        rating: 5,
-        comment: "Sturdy and convenient for grocery shopping.",
-        createdAt: new Date("2025-01-15T12:00:00.000Z"),
-      },
-    },
-    { upsert: true },
+  await reviews.createIndex(
+    { idempotencyKey: 1 },
+    { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } },
   );
-  await reviews.updateOne(
-    { sampleId: "sample-st-003" },
-    {
-      $setOnInsert: {
-        sampleId: "sample-st-003",
-        sku: "ST-003",
-        reviewer: "Sam",
-        rating: 4,
-        comment: "A comfortable everyday mug.",
-        createdAt: new Date("2025-01-16T12:00:00.000Z"),
-      },
-    },
-    { upsert: true },
-  );
+  const samples = [
+    ["sample-st-001", "ST-001", "Alex", 5, "Sturdy and convenient for grocery shopping.", "2025-01-15T12:00:00.000Z"],
+    ["sample-st-003", "ST-003", "Sam", 4, "A comfortable everyday mug.", "2025-01-16T12:00:00.000Z"],
+  ];
+  for (const [sampleId, sku, reviewer, rating, comment, createdAt] of samples) {
+    await reviews.updateOne(
+      { sampleId },
+      { $setOnInsert: { sampleId, sku, reviewer, rating, comment, createdAt: new Date(createdAt) } },
+      { upsert: true },
+    );
+  }
   await reviews.createIndex({ sampleId: 1 }, { unique: true, sparse: true });
   console.log("Product reviews initialized in MongoDB");
 } finally {

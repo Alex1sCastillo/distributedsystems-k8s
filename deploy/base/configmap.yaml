@@ -1,0 +1,29 @@
+# Configuracion no secreta (12-factor). Los secretos van en store-secrets (SOPS).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: store-config
+data:
+  DB_HOST: proxysql.mariadb.svc.cluster.local
+  DB_PORT: "3306"
+  DB_NAME: store
+  DB_USER: store_app
+  MONGO_HOSTS: store-mongo-0.store-mongo-svc.mongodb.svc.cluster.local:27017,store-mongo-1.store-mongo-svc.mongodb.svc.cluster.local:27017,store-mongo-2.store-mongo-svc.mongodb.svc.cluster.local:27017
+  MONGO_REPLICA_SET: store-mongo
+  MONGO_DB: store_reviews
+  MONGO_USER: store_app
+  MONGO_AUTH_SOURCE: admin
+  REDIS_SENTINELS: redis-sentinel.redis.svc.cluster.local:26379
+  REDIS_MASTER_NAME: myMaster
+  AMQP_HOST: rabbitmq.messaging.svc.cluster.local
+  AMQP_PORT: "5672"
+  CACHE_TTL_SECONDS: "60"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-gateway.observability.svc.cluster.local:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: otlp
+  OTEL_LOGS_EXPORTER: otlp
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+  OTEL_NODE_RESOURCE_DETECTORS: env,host,os,serviceinstance
+  OTEL_SEMCONV_STABILITY_OPT_IN: http
+  NODE_OPTIONS: --experimental-loader=@opentelemetry/instrumentation/hook.mjs --import @opentelemetry/auto-instrumentations-node/register

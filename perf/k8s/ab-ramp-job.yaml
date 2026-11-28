@@ -1,0 +1,47 @@
+# Rampa de estres con ApacheBench, igual que "lab/load.sh ramp" de la practica en Compose
+# (10, 25, 50, 100, 200 y 400 concurrentes), para comparar con las mismas cifras.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: __JOB__
+  namespace: perf
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ab
+          image: httpd:2.4-alpine
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              URL=http://traefik.kube-system.svc.cluster.local/api/products/cheapest
+              printf '%-6s %-8s %-8s %-7s %-10s %-6s %-6s %-6s\n' CONC HECHAS FALLIDAS NO2XX REQ/S P50 P95 P99
+              for c in 10 25 50 100 200 400; do
+                n=$((c * 20)); [ "$n" -lt 2000 ] && n=2000
+                out="$(/usr/local/apache2/bin/ab -l -r -s 30 -n "$n" -c "$c" -H 'Host: tienda.lab' "$URL" 2>&1)"
+                echo "$out" | awk -v c="$c" '
+                  /^Complete requests:/ {done=$3} /^Failed requests:/ {failed=$3}
+                  /^Non-2xx responses:/ {non2=$3} /^Requests per second:/ {rps=$4}
+                  /^ +50%/ {p50=$2} /^ +95%/ {p95=$2} /^ +99%/ {p99=$2}
+                  END {printf "%-6s %-8s %-8s %-7s %-10s %-6s %-6s %-6s\n", c, done, failed, non2+0, rps, p50, p95, p99}'
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 500m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

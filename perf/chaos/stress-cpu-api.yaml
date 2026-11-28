@@ -1,0 +1,17 @@
+# Chaos Mesh: estresa la CPU de un pod de la API durante 2 minutos (el HPA deberia escalar).
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: stress-cpu-api
+  namespace: store
+spec:
+  mode: one
+  selector:
+    namespaces: ["store"]
+    labelSelectors:
+      app.kubernetes.io/name: store-api
+  stressors:
+    cpu:
+      workers: 2
+      load: 90
+  duration: "2m"

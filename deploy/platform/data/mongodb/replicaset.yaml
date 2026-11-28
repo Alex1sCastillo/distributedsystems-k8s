@@ -1,0 +1,79 @@
+# Replica set de MongoDB de 3 miembros (antes era una sola instancia en Compose).
+# Usuarios: store_admin (administracion) y store_app (solo readWrite sobre store_reviews).
+apiVersion: mongodbcommunity.mongodb.com/v1
+kind: MongoDBCommunity
+metadata:
+  name: store-mongo
+spec:
+  members: 3
+  type: ReplicaSet
+  version: "8.0.8"
+  security:
+    authentication:
+      modes: ["SCRAM"]
+  users:
+    - name: store_admin
+      db: admin
+      passwordSecretRef:
+        name: store-mongo-admin-password
+      roles:
+        - name: clusterAdmin
+          db: admin
+        - name: userAdminAnyDatabase
+          db: admin
+      scramCredentialsSecretName: store-admin-scram
+    - name: store_app
+      db: admin
+      passwordSecretRef:
+        name: store-mongo-app-password
+      roles:
+        - name: readWrite
+          db: store_reviews
+      scramCredentialsSecretName: store-app-scram
+  additionalMongodConfig:
+    storage.wiredTiger.engineConfig.cacheSizeGB: 0.25
+  statefulSet:
+    spec:
+      template:
+        spec:
+          affinity:
+            podAntiAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    topologyKey: kubernetes.io/hostname
+                    labelSelector:
+                      matchLabels:
+                        app: store-mongo-svc
+          containers:
+            - name: mongod
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 300Mi
+                limits:
+                  memory: 1Gi
+            - name: mongodb-agent
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 100Mi
+                limits:
+                  memory: 400Mi
+      volumeClaimTemplates:
+        - metadata:
+            name: data-volume
+          spec:
+            storageClassName: local-path-retain
+            accessModes: ["ReadWriteOnce"]
+            resources:
+              requests:
+                storage: 2Gi
+        - metadata:
+            name: logs-volume
+          spec:
+            storageClassName: local-path-retain
+            accessModes: ["ReadWriteOnce"]
+            resources:
+              requests:
+                storage: 1Gi

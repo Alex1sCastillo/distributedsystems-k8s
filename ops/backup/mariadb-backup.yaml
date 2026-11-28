@@ -1,0 +1,22 @@
+# Respaldo logico de MariaDB (mysqldump de todas las bases) a un volumen. Aplicar a mano:
+#   kubectl apply -f ops/backup/mariadb-backup.yaml
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Backup
+metadata:
+  name: store-backup
+  namespace: mariadb
+spec:
+  mariaDbRef:
+    name: store-galera
+  compression: gzip
+  storage:
+    persistentVolumeClaim:
+      storageClassName: local-path-retain
+      resources:
+        requests:
+          storage: 1Gi
+      accessModes:
+        - ReadWriteOnce
+  args:
+    - --single-transaction
+    - --all-databases

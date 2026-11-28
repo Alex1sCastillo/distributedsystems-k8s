@@ -1,0 +1,5 @@
+# Chaos Mesh para las pruebas de resiliencia (fase 8). Suspendido por defecto (clusters/dev/chaos.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - chaos-mesh.yaml

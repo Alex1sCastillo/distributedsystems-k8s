@@ -1,0 +1,18 @@
+# Nagios como monitor EXTERNO de caja negra (fuera del cluster), plan fase 6.
+# Corre en la PC con Docker Desktop (o en la Mac de Emiliano). Revisa lo que ve un usuario:
+# la tienda por HTTP/HTTPS, el vencimiento del certificado, Grafana y la API de Kubernetes de cada nodo.
+# Antes de levantarlo, cambia las IPs en external.cfg y en extra_hosts.
+services:
+  nagios:
+    image: jasonrivers/nagios:latest
+    ports:
+      - "8088:80"
+    environment:
+      NAGIOSADMIN_USER: nagiosadmin
+      NAGIOSADMIN_PASS: ${NAGIOSADMIN_PASS:-cambia-esta-contrasena}
+    extra_hosts:
+      - "tienda.lab:192.168.1.240"
+      - "grafana.lab:192.168.1.240"
+    volumes:
+      - ./external.cfg:/opt/nagios/etc/conf.d/external.cfg:ro
+    restart: unless-stopped

@@ -1,227 +1,69 @@
-import { createServer } from "node:http";
-import { MongoClient } from "mongodb";
-import mysql from "mysql2/promise";
-import { createClient } from "redis";
+import { CatalogCache } from "./src/cache.js";
+import { createMongo, createPool, createRedis } from "./src/clients.js";
+import { loadConfig } from "./src/config.js";
+import { Publisher } from "./src/publisher.js";
+import { createApp } from "./src/server.js";
+import { log, sleep } from "./src/util.js";
 
-const required = (name) => {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`Missing required environment variable: ${name}`);
-  }
-  return value;
-};
+const config = loadConfig();
+const state = { started: false, shuttingDown: false };
 
-const pool = mysql.createPool({
-  host: required("DB_HOST"),
-  port: Number(process.env.DB_PORT || 3306),
-  database: required("DB_NAME"),
-  user: required("DB_USER"),
-  password: required("DB_PASSWORD"),
-  waitForConnections: true,
-  connectionLimit: 10,
+const pool = createPool(config.db);
+const mongo = createMongo(config.mongo);
+const redis = createRedis(config.redis);
+const publisher = config.amqp ? new Publisher(config.amqp) : null;
+const cache = new CatalogCache({
+  client: redis,
+  ttlSeconds: config.cache.ttlSeconds,
+  timeoutMs: config.redis.timeoutMs,
+  lockMs: config.cache.lockMs,
+  waitMs: config.cache.waitMs,
 });
 
-
-const mongoHosts = required("MONGO_HOSTS");
-const mongoReplicaSet = required("MONGO_REPLICA_SET");
-
-const mongo = new MongoClient(
-  `mongodb://${mongoHosts}/${encodeURIComponent(required("MONGO_DB"))}?replicaSet=${encodeURIComponent(mongoReplicaSet)}&authSource=admin`,
-  {
-    auth: {
-      username: required("MONGO_USER"),
-      password: required("MONGO_PASSWORD"),
-    },
-    serverSelectionTimeoutMS: 10000,
-  },
-);
-
-const redis = createClient({
-  socket: {
-    host: required("REDIS_HOST"),
-    port: Number(process.env.REDIS_PORT || 6379),
-  },
-});
-redis.on("error", (error) => console.error("Redis client error:", error));
-
-class HttpError extends Error {
-  constructor(statusCode, message, trace) {
-    super(message);
-    this.statusCode = statusCode;
-    this.trace = trace;
-  }
-}
-
-const readJsonBody = async (request) => {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > 16_384) {
-      throw new HttpError(413, "Request body is too large");
+// Conecta reintentando: en Kubernetes las dependencias pueden tardar en estar listas.
+const connectWithRetry = async (name, fn) => {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await fn();
+      log("info", `${name} connected`);
+      return;
+    } catch (error) {
+      log("warn", `${name} not ready`, { attempt, error: error.message });
+      await sleep(Math.min(1000 * attempt, 10000));
     }
-    chunks.push(chunk);
-  }
-
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  } catch {
-    throw new HttpError(400, "Request body must be valid JSON");
   }
 };
 
-const sendJson = (response, statusCode, payload, trace = []) => {
-  response.writeHead(statusCode, {
-    "content-type": "application/json; charset=utf-8",
-    "x-request-trace": trace.join(" -> "),
-  });
-  response.end(JSON.stringify(payload));
-};
+const mongoDb = mongo.db(config.mongo.database);
+const reviews = mongoDb.collection("product_reviews");
+const server = createApp({ config, pool, mongoDb, reviews, cache, publisher, state });
 
-const start = async () => {
-  await Promise.all([mongo.connect(), redis.connect()]);
-  const reviews = mongo.db(required("MONGO_DB")).collection("product_reviews");
-  const productsCacheKey = "store:products:cheapest";
-  const server = createServer((request, response) => {
-    const trace = [
-      request.headers["x-presentation-lb"] || "presentation-lb-unknown",
-      request.headers["x-web-node"] || "web-node-unknown",
-      request.headers["x-application-lb"] || "application-lb-unknown",
-      process.env.APPLICATION_NODE || "app-node-unknown",
-    ];
-    void (async () => {
-      const pathname = new URL(request.url, "http://localhost").pathname;
+server.listen(config.port, "0.0.0.0", () => log("info", "store-catalog-api listening", { port: config.port, node: config.nodeName }));
 
-      if (request.method === "GET" && pathname === "/health") {
-        await Promise.all([pool.query("SELECT 1"), mongo.db().command({ ping: 1 }), redis.ping()]);
-        sendJson(response, 200, { status: "ok" }, [...trace, "proxysql", "mongodb", "redis"]);
-        return;
-      }
+// MongoDB y Redis conectan en segundo plano: si no estan, la API arranca igual.
+// Las resenas fallan con 503 mientras MongoDB no este; el catalogo sigue funcionando desde MariaDB.
+void connectWithRetry("mongodb", () => mongo.connect());
+redis.connect().then(
+  () => log("info", "redis connected"),
+  (error) => log("warn", "redis not available at startup", { error: error.message }),
+);
+// MariaDB si es necesaria para estar "listo" (readinessProbe).
+await connectWithRetry("mariadb", () => pool.query("SELECT 1"));
+if (publisher) await publisher.start();
+state.started = true;
 
-      if (request.method === "GET" && pathname === "/") {
-        sendJson(response, 200, {
-          service: "store-catalog-api",
-          products: "/products/cheapest",
-          reviews: "/products/{sku}/reviews",
-        }, trace);
-        return;
-      }
-
-      if (request.method === "GET" && pathname === "/products/cheapest") {
-        trace.push("redis");
-        const cached = await redis.get(productsCacheKey);
-        if (cached) {
-          trace.push("cache hit");
-          sendJson(response, 200, JSON.parse(cached), trace);
-          return;
-        }
-        trace[trace.length - 1] = "redis (cache miss)";
-        trace.push("proxysql");
-        const [products] = await pool.execute(
-          "SELECT id, sku, name, description, price FROM products ORDER BY price ASC, id ASC LIMIT 10",
-        );
-        trace.push("redis (cache write)");
-        await redis.set(productsCacheKey, JSON.stringify(products), { EX: 60 });
-        sendJson(response, 200, products, trace);
-        return;
-      }
-
-      if (request.method === "POST" && pathname === "/cache/clear") {
-        const removed = await redis.del(productsCacheKey);
-        sendJson(
-          response,
-          200,
-          { cacheKey: productsCacheKey, cacheEntryRemoved: removed === 1 },
-          [...trace, "redis (delete catalog cache)"],
-        );
-        return;
-      }
-
-      const reviewMatch = pathname.match(/^\/products\/([A-Za-z0-9-]+)\/reviews$/);
-      if (reviewMatch && request.method === "GET") {
-        const productSku = reviewMatch[1];
-        const productReviews = await reviews
-          .find({ sku: productSku })
-          .sort({ createdAt: -1 })
-          .limit(50)
-          .project({ _id: 0, reviewer: 1, rating: 1, comment: 1, createdAt: 1 })
-          .toArray();
-        sendJson(response, 200, { sku: productSku, reviews: productReviews }, [...trace, "mongodb"]);
-        return;
-      }
-
-      if (reviewMatch && request.method === "POST") {
-        if (!request.headers["content-type"]?.includes("application/json")) {
-          throw new HttpError(415, "Content-Type must be application/json");
-        }
-        const body = await readJsonBody(request);
-        if (body === null || typeof body !== "object" || Array.isArray(body)) {
-          throw new HttpError(400, "Request body must be a JSON object");
-        }
-        const reviewer = typeof body.reviewer === "string" ? body.reviewer.trim() : "";
-        const comment = typeof body.comment === "string" ? body.comment.trim() : "";
-        if (
-          reviewer.length < 1 ||
-          reviewer.length > 80 ||
-          !Number.isInteger(body.rating) ||
-          body.rating < 1 ||
-          body.rating > 5 ||
-          comment.length < 1 ||
-          comment.length > 1000
-        ) {
-          throw new HttpError(400, "Provide reviewer, rating (1-5), and comment within the allowed lengths");
-        }
-        trace.push("proxysql (product lookup)");
-        const [matches] = await pool.execute("SELECT 1 FROM products WHERE sku = ? LIMIT 1", [
-          reviewMatch[1],
-        ]);
-        if (matches.length === 0) {
-          throw new HttpError(404, "Product not found", trace);
-        }
-        const review = {
-          sku: reviewMatch[1],
-          reviewer,
-          rating: body.rating,
-          comment,
-          createdAt: new Date(),
-        };
-        const result = await reviews.insertOne(review);
-        sendJson(response, 201, { id: result.insertedId.toString(), ...review }, [...trace, "mongodb (insert review)"]);
-        return;
-      }
-
-      sendJson(response, 404, { error: "Not found" }, trace);
-    })().catch((error) => {
-      if (!(error instanceof HttpError)) {
-        console.error("Request failed:", error);
-      }
-      if (response.headersSent) {
-        response.destroy();
-        return;
-      }
-      sendJson(
-        response,
-        error instanceof HttpError ? error.statusCode : 503,
-        { error: error instanceof HttpError ? error.message : "Service temporarily unavailable" },
-        error instanceof HttpError && error.trace ? error.trace : trace,
+const shutdown = () => {
+  if (state.shuttingDown) return;
+  state.shuttingDown = true;
+  log("info", "shutting down");
+  // Primero deja de estar "listo" para que el Service saque el pod, luego cierra.
+  setTimeout(() => {
+    server.close(() => {
+      void Promise.allSettled([pool.end(), mongo.close(), (redis.close ? redis.close() : redis.quit()), publisher?.close()]).then(() =>
+        process.exit(0),
       );
     });
-  });
-
-  server.listen(8080, "0.0.0.0", () => {
-    console.log("Store catalog API listening on port 8080");
-  });
-
-  const shutdown = () => {
-    server.close(() => {
-      void Promise.all([pool.end(), mongo.close(), redis.quit()]).then(() => process.exit(0));
-    });
-  };
-  process.on("SIGINT", shutdown);
-  process.on("SIGTERM", shutdown);
+  }, 5000);
 };
-
-start().catch((error) => {
-  console.error("Application startup failed:", error);
-  process.exitCode = 1;
-});
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

@@ -1,0 +1,44 @@
+# Respaldo de MongoDB con mongodump a un volumen (usa el usuario administrador).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongo-backups
+  namespace: mongodb
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path-retain
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mongo-backup
+  namespace: mongodb
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: dump
+          image: mongo:8.0
+          env:
+            - name: PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: store-mongo-admin-password
+                  key: password
+          command: ["/bin/sh", "-c"]
+          args:
+            - >
+              mongodump --uri "mongodb://store_admin:${PASSWORD}@store-mongo-svc.mongodb.svc.cluster.local:27017/?replicaSet=store-mongo&authSource=admin"
+              --db store_reviews --gzip --archive=/backups/store_reviews-$(date +%Y%m%d-%H%M%S).gz && ls -la /backups
+          volumeMounts:
+            - name: backups
+              mountPath: /backups
+      volumes:
+        - name: backups
+          persistentVolumeClaim:
+            claimName: mongo-backups

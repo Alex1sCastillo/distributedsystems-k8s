@@ -1,0 +1,6 @@
+# Opcional (suspendido por defecto en clusters/dev/security.yaml): Kyverno verifica las firmas cosign de
+# nuestras imagenes. Pesa ~600 MB de RAM; activalo solo si el cluster tiene memoria libre.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - kyverno.yaml

@@ -1,0 +1,16 @@
+# Ajustes del Traefik que trae K3s: 2 replicas e IP fija de MetalLB (la "VIP" de la tienda).
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    deployment:
+      replicas: 2
+    service:
+      annotations:
+        metallb.io/loadBalancerIPs: 192.168.1.240
+    logs:
+      access:
+        enabled: true

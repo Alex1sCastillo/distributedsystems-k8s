@@ -1,0 +1,32 @@
+{
+  "exchanges": [
+    { "name": "store.events", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "store.retry", "vhost": "/", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "store.dlx", "vhost": "/", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+  ],
+  "queues": [
+    {
+      "name": "reviews.created", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum", "x-dead-letter-exchange": "store.dlx", "x-dead-letter-routing-key": "reviews.created", "x-delivery-limit": 20 }
+    },
+    {
+      "name": "reviews.created.retry.5s", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum", "x-message-ttl": 5000, "x-dead-letter-exchange": "store.events", "x-dead-letter-routing-key": "reviews.created" }
+    },
+    {
+      "name": "reviews.created.retry.30s", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum", "x-message-ttl": 30000, "x-dead-letter-exchange": "store.events", "x-dead-letter-routing-key": "reviews.created" }
+    },
+    { "name": "reviews.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum" } },
+    { "name": "catalog.changed", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum" } },
+    { "name": "catalog.refresh", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum", "x-single-active-consumer": true } }
+  ],
+  "bindings": [
+    { "source": "store.events", "vhost": "/", "destination": "reviews.created", "destination_type": "queue", "routing_key": "reviews.created", "arguments": {} },
+    { "source": "store.events", "vhost": "/", "destination": "catalog.changed", "destination_type": "queue", "routing_key": "catalog.changed", "arguments": {} },
+    { "source": "store.events", "vhost": "/", "destination": "catalog.refresh", "destination_type": "queue", "routing_key": "catalog.refresh", "arguments": {} },
+    { "source": "store.retry", "vhost": "/", "destination": "reviews.created.retry.5s", "destination_type": "queue", "routing_key": "reviews.created.5s", "arguments": {} },
+    { "source": "store.retry", "vhost": "/", "destination": "reviews.created.retry.30s", "destination_type": "queue", "routing_key": "reviews.created.30s", "arguments": {} },
+    { "source": "store.dlx", "vhost": "/", "destination": "reviews.dlq", "destination_type": "queue", "routing_key": "reviews.created", "arguments": {} }
+  ]
+}

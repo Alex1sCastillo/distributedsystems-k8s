@@ -1,0 +1,153 @@
+# Grafana LGTM en modo monolitico (imagen oficial grafana/otel-lgtm): Grafana + Loki (logs) + Tempo (trazas)
+# + Prometheus (metricas; ocupa el lugar de Mimir por la RAM disponible) + Pyroscope.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: lgtm-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path-retain
+  resources:
+    requests:
+      storage: 10Gi
+---
+# Proveedores de dashboards: los 3 que trae la imagen + los del proyecto (/otel-lgtm/custom-dashboards).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-providers
+data:
+  providers.yaml: |
+    apiVersion: 1
+    providers:
+      - name: "RED Metrics (classic histogram)"
+        type: file
+        options:
+          path: /otel-lgtm/grafana-dashboard-red-metrics-classic.json
+      - name: "RED Metrics (exponential/native histogram)"
+        type: file
+        options:
+          path: /otel-lgtm/grafana-dashboard-red-metrics-native.json
+      - name: "JVM Metrics"
+        type: file
+        options:
+          path: /otel-lgtm/grafana-dashboard-jvm-metrics.json
+      - name: "Tienda distribuida"
+        type: file
+        folder: "Tienda"
+        updateIntervalSeconds: 30
+        options:
+          path: /otel-lgtm/custom-dashboards
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lgtm
+  labels:
+    app: lgtm
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: lgtm
+  template:
+    metadata:
+      labels:
+        app: lgtm
+    spec:
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: lab.store/link
+                    operator: In
+                    values: ["wired"]
+      containers:
+        - name: lgtm
+          image: grafana/otel-lgtm:0.41.0
+          env:
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "false"
+            - name: GF_SECURITY_ADMIN_USER
+              value: admin
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-admin
+                  key: password
+            - name: GF_SERVER_ROOT_URL
+              value: https://grafana.lab
+            - name: PROMETHEUS_EXTRA_ARGS
+              value: --storage.tsdb.retention.time=15d
+          ports:
+            - name: grafana
+              containerPort: 3000
+            - name: tempo
+              containerPort: 3200
+            - name: otlp-grpc
+              containerPort: 4317
+            - name: otlp-http
+              containerPort: 4318
+            - name: prometheus
+              containerPort: 9090
+          readinessProbe:
+            exec:
+              command: ["cat", "/tmp/ready"]
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 200m
+              memory: 1Gi
+            limits:
+              memory: 3Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: data
+              mountPath: /loki
+              subPath: loki-storage
+            - name: providers
+              mountPath: /otel-lgtm/grafana/conf/provisioning/dashboards
+            - name: dashboards
+              mountPath: /otel-lgtm/custom-dashboards
+            - name: alerting
+              mountPath: /otel-lgtm/grafana/conf/provisioning/alerting
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: lgtm-data
+        - name: providers
+          configMap:
+            name: grafana-dashboard-providers
+        # Estos dos los crea la Kustomization observability-configs (despues de las apps).
+        - name: dashboards
+          configMap:
+            name: store-dashboards
+            optional: true
+        - name: alerting
+          configMap:
+            name: store-alerting
+            optional: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lgtm
+spec:
+  selector:
+    app: lgtm
+  ports:
+    - name: grafana
+      port: 3000
+    - name: tempo
+      port: 3200
+    - name: otlp-grpc
+      port: 4317
+    - name: otlp-http
+      port: 4318
+    - name: prometheus
+      port: 9090

@@ -1,0 +1,22 @@
+# Flux publica el resultado de cada sincronizacion como "commit status" en GitHub (palomita verde o X roja
+# junto a cada commit). CAMBIA la direccion si tu repo tiene otro nombre.
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Provider
+metadata:
+  name: github-status
+spec:
+  type: github
+  address: https://github.com/Alex1sCastillo/distributedsystems-k8s
+  secretRef:
+    name: github-token
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Alert
+metadata:
+  name: github-status
+spec:
+  providerRef:
+    name: github-status
+  eventSources:
+    - kind: Kustomization
+      name: "*"

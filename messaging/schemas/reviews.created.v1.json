@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://store.lab/schemas/reviews.created.v1.json",
+  "title": "reviews.created v1",
+  "description": "Resena publicada por la API y persistida por el worker en MongoDB.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "idempotencyKey", "sku", "reviewer", "rating", "comment", "createdAt"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "idempotencyKey": { "type": "string", "format": "uuid" },
+    "sku": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,32}$" },
+    "reviewer": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "comment": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "createdAt": { "type": "string", "format": "date-time" }
+  }
+}

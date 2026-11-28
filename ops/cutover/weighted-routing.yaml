@@ -1,0 +1,58 @@
+# Corte gradual (fase 8, opcional): el host "migracion.lab" reparte el trafico entre el sistema viejo
+# (Docker Compose corriendo en la PC, puerto 80) y el nuevo (Kubernetes) con pesos que tu cambias.
+# 1) Cambia 192.168.1.50 por la IP de la PC.  2) kubectl apply -f ops/cutover/weighted-routing.yaml
+# 3) Cambia los "weight" (90/10 -> 50/50 -> 0/100) y vuelve a aplicar. 4) Mide con perf/probe.sh -u http://migracion.lab/api/products/cheapest
+apiVersion: v1
+kind: Service
+metadata:
+  name: compose-legacy
+  namespace: store
+spec:
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: compose-legacy-1
+  namespace: store
+  labels:
+    kubernetes.io/service-name: compose-legacy
+addressType: IPv4
+ports:
+  - name: http
+    port: 80
+    protocol: TCP
+endpoints:
+  - addresses: ["192.168.1.50"]
+---
+apiVersion: traefik.io/v1alpha1
+kind: TraefikService
+metadata:
+  name: migracion
+  namespace: store
+spec:
+  weighted:
+    services:
+      - name: compose-legacy
+        port: 80
+        weight: 90
+      - name: store-web
+        port: 8080
+        weight: 10
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: migracion
+  namespace: store
+spec:
+  entryPoints: ["web"]
+  routes:
+    - kind: Rule
+      match: Host(`migracion.lab`)
+      services:
+        - name: migracion
+          kind: TraefikService

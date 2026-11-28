@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: store-worker
+  labels:
+    app.kubernetes.io/name: store-worker
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: store-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: store-worker
+        app.kubernetes.io/part-of: store
+    spec:
+      serviceAccountName: store-worker
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: store-worker
+      containers:
+        - name: worker
+          image: ghcr.io/alex1scastillo/store-worker:main
+          ports:
+            - name: health
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: store-config
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_SERVICE_NAME
+              value: store-worker
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace=store,k8s.pod.name=$(POD_NAME)
+            - name: AMQP_USER
+              value: store-worker
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: store-secrets
+                  key: DB_PASSWORD
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: store-secrets
+                  key: MONGO_PASSWORD
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: store-secrets
+                  key: REDIS_PASSWORD
+            - name: AMQP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: store-secrets
+                  key: AMQP_WORKER_PASSWORD
+          resources:
+            requests:
+              cpu: 30m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

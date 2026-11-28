@@ -1,14 +1,23 @@
 {
   "name": "store-catalog-api",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test test/*.test.js",
+    "lint": "node --check index.js && node --check init-db.js && for f in src/*.js; do node --check \"$f\" || exit 1; done"
   },
   "dependencies": {
-    "mongodb": "^6.17.0",
-    "mysql2": "^3.14.1",
-    "redis": "^5.5.6"
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.83.1",
+    "@opentelemetry/instrumentation": "^0.301.2",
+    "amqplib": "^0.10.9",
+    "mongodb": "^6.22.0",
+    "mysql2": "^3.24.6",
+    "redis": "^5.12.4"
   }
 }

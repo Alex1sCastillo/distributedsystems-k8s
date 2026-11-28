@@ -1,0 +1,18 @@
+# Copia este archivo como terraform.tfvars y cambia los valores marcados con <-- .
+# terraform.tfvars esta en .gitignore: no se sube a GitHub.
+
+environment = "dev"
+k3s_version = "v1.37.2+k3s1" # <-- confirma la version estable (guia, paso 6.1)
+
+lan_cidr      = "192.168.1.0/24"              # <-- tu red
+metallb_range = "192.168.1.240-192.168.1.242" # <-- 3 IPs libres fuera del DHCP
+
+github_owner = "Alex1sCastillo"         # <-- tu usuario de GitHub
+github_repo  = "distributedsystems-k8s" # <-- nombre del repo
+
+nodes = [
+  # El primero hace cluster-init: una VM por cable.
+  { name = "k3s-vm1", host = "192.168.1.201", user = "alexis", iface = "eth0", link = "wired" },     # <--
+  { name = "k3s-vm2", host = "192.168.1.202", user = "alexis", iface = "eth0", link = "wired" },     # <--
+  { name = "k3s-laptop", host = "192.168.1.11", user = "alekseil", iface = "wlan0", link = "wifi" }, # <--
+]

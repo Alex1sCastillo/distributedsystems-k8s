@@ -1,0 +1,22 @@
+# Entorno prod: lo sincroniza clusters/prod desde la rama "release". Promover = Pull Request de main a release
+# cambiando estas etiquetas a una version semver ya probada en dev (ej. v1.0.0). No se aplica en el laboratorio.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: store
+resources:
+  - ../../base
+  - store-secrets.sops.yaml
+images:
+  - name: ghcr.io/alex1scastillo/store-api
+    newTag: v1.0.0
+  - name: ghcr.io/alex1scastillo/store-web
+    newTag: v1.0.0
+  - name: ghcr.io/alex1scastillo/store-worker
+    newTag: v1.0.0
+patches:
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/maxReplicas
+        value: 10

@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+.git
+.github
+infra
+deploy
+clusters
+docs
+perf
+ops
+monitoring
+lab
+*.md
+!web/**

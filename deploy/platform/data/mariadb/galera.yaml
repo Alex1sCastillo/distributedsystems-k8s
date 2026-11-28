@@ -1,0 +1,37 @@
+# Cluster MariaDB Galera de 3 nodos gestionado por el operador (recuperacion automatica del cluster,
+# servicio "-primary" para escrituras y "-secondary" para lecturas).
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: MariaDB
+metadata:
+  name: store-galera
+spec:
+  rootPasswordSecretKeyRef:
+    name: mariadb-credentials
+    key: root-password
+  replicas: 3
+  galera:
+    enabled: true
+  storage:
+    size: 2Gi
+    storageClassName: local-path-retain
+  myCnf: |
+    [mariadb]
+    bind-address=*
+    default_storage_engine=InnoDB
+    binlog_format=row
+    innodb_autoinc_lock_mode=2
+    innodb_buffer_pool_size=256M
+    max_allowed_packet=64M
+    max_connections=300
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  affinity:
+    antiAffinityEnabled: true
+  metrics:
+    enabled: false
+  tls:
+    enabled: false

@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: observability
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: store-dashboards
+    files:
+      - dashboards/tienda-red.json
+      - dashboards/tienda-datos.json
+      - dashboards/tienda-nodos.json
+  - name: store-alerting
+    files:
+      - alert-rules.yaml

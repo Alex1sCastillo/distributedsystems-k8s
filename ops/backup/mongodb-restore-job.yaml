@@ -1,0 +1,33 @@
+# Restaura el respaldo mas reciente de store_reviews (borra y reemplaza la coleccion).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mongo-restore
+  namespace: mongodb
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: restore
+          image: mongo:8.0
+          env:
+            - name: PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: store-mongo-admin-password
+                  key: password
+          command: ["/bin/sh", "-c"]
+          args:
+            - >
+              LAST=$(ls -t /backups/*.gz | head -1) && echo "Restaurando $LAST" &&
+              mongorestore --uri "mongodb://store_admin:${PASSWORD}@store-mongo-svc.mongodb.svc.cluster.local:27017/?replicaSet=store-mongo&authSource=admin"
+              --gzip --archive="$LAST" --drop
+          volumeMounts:
+            - name: backups
+              mountPath: /backups
+      volumes:
+        - name: backups
+          persistentVolumeClaim:
+            claimName: mongo-backups

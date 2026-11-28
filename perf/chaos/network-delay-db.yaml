@@ -1,0 +1,25 @@
+# Chaos Mesh: agrega 150 ms de latencia entre la API y ProxySQL durante 2 minutos
+# (falla de dependencia "lenta pero viva", plan de pruebas punto 4).
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: delay-api-to-db
+  namespace: store
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces: ["store"]
+    labelSelectors:
+      app.kubernetes.io/name: store-api
+  direction: to
+  target:
+    mode: all
+    selector:
+      namespaces: ["mariadb"]
+      labelSelectors:
+        app.kubernetes.io/name: proxysql
+  delay:
+    latency: "150ms"
+    jitter: "20ms"
+  duration: "2m"

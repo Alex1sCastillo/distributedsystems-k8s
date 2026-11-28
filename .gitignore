@@ -29,3 +29,22 @@ backups/
 
 # Galera local state and backup files
 galera1-grastate-backup.dat
+# --- Migracion a Kubernetes ---
+node_modules/
+web/dist/
+worker/schemas/
+perf/results/*
+!perf/results/.gitignore
+# Estado y variables locales de OpenTofu (contienen IPs y datos sensibles)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
+.terraform.lock.hcl.bak
+crash.log
+# Llaves (age, SSH, kubeconfig) nunca van a Git
+*.agekey
+keys.txt
+k3s-lab.yaml
+kubeconfig*

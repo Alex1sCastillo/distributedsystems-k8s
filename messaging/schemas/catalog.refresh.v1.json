@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://store.lab/schemas/catalog.refresh.v1.json",
+  "title": "catalog.refresh v1",
+  "description": "Pide recalcular y volver a guardar en Redis la lista de productos mas baratos.",
+  "type": "object",
+  "properties": {
+    "reason": { "type": "string" }
+  }
+}

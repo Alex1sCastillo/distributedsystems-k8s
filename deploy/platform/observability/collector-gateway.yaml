@@ -1,0 +1,86 @@
+# Colector "gateway" (Deployment): recibe OTLP de la API, el worker, Nginx y el navegador; lee las metricas
+# de Galera (mysqld-exporter) y RabbitMQ; agrega atributos de Kubernetes y envia todo a LGTM.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-gateway
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: opentelemetry-collector
+      version: ">=0.130.0 <1.0.0"
+      sourceRef:
+        kind: HelmRepository
+        name: open-telemetry
+        namespace: flux-system
+  values:
+    mode: deployment
+    replicaCount: 1
+    fullnameOverride: otel-gateway
+    image:
+      repository: otel/opentelemetry-collector-k8s
+    command:
+      name: otelcol-k8s
+    presets:
+      kubernetesAttributes:
+        enabled: true
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+    config:
+      receivers:
+        otlp:
+          protocols:
+            grpc:
+              endpoint: ${env:MY_POD_IP}:4317
+            http:
+              endpoint: ${env:MY_POD_IP}:4318
+        prometheus:
+          config:
+            scrape_configs:
+              - job_name: galera
+                scrape_interval: 15s
+                static_configs:
+                  - targets:
+                      - mysqld-exporter.mariadb.svc.cluster.local:9104
+                      - mysqld-exporter.mariadb.svc.cluster.local:9105
+                      - mysqld-exporter.mariadb.svc.cluster.local:9106
+              - job_name: rabbitmq
+                scrape_interval: 15s
+                metrics_path: /metrics/detailed
+                params:
+                  family: ["queue_coarse_metrics", "queue_consumer_count"]
+                static_configs:
+                  - targets:
+                      - rabbitmq-server-0.rabbitmq-nodes.messaging.svc.cluster.local:15692
+                      - rabbitmq-server-1.rabbitmq-nodes.messaging.svc.cluster.local:15692
+                      - rabbitmq-server-2.rabbitmq-nodes.messaging.svc.cluster.local:15692
+      processors:
+        batch: {}
+        memory_limiter:
+          check_interval: 1s
+          limit_percentage: 80
+          spike_limit_percentage: 25
+      exporters:
+        otlp/lgtm:
+          endpoint: lgtm.observability.svc.cluster.local:4317
+          tls:
+            insecure: true
+      service:
+        pipelines:
+          traces:
+            receivers: [otlp]
+            processors: [memory_limiter, k8sattributes, batch]
+            exporters: [otlp/lgtm]
+          metrics:
+            receivers: [otlp, prometheus]
+            processors: [memory_limiter, k8sattributes, batch]
+            exporters: [otlp/lgtm]
+          logs:
+            receivers: [otlp]
+            processors: [memory_limiter, k8sattributes, batch]
+            exporters: [otlp/lgtm]

@@ -1,0 +1,7 @@
+# Reglas de SOPS: todo archivo *.sops.yaml se cifra con la llave publica age de abajo.
+# Solo se cifran los valores bajo data/stringData (los nombres y metadatos quedan legibles).
+# scripts/generate-secrets.sh pone aqui tu llave publica age (la privada nunca va a Git).
+creation_rules:
+  - path_regex: .*\.sops\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1hcxmzj90965l52af34yh28hdd7rn4ed0j36v03su9w8akzuxka3sq7p8nv

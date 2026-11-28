@@ -1,0 +1,18 @@
+# Chaos Mesh: mata un pod de la API cada 30 s durante 3 minutos (requiere activar chaos-mesh).
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: pod-kill-api
+  namespace: store
+spec:
+  schedule: "@every 30s"
+  historyLimit: 5
+  concurrencyPolicy: Forbid
+  type: PodChaos
+  podChaos:
+    action: pod-kill
+    mode: one
+    selector:
+      namespaces: ["store"]
+      labelSelectors:
+        app.kubernetes.io/name: store-api

@@ -1,0 +1,15 @@
+# Entorno dev: lo sincroniza Flux desde clusters/dev/apps.yaml (rama main).
+# Las etiquetas de imagen las actualiza Flux (ImageUpdateAutomation) gracias a los marcadores $imagepolicy.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: store
+resources:
+  - ../../base
+  - store-secrets.sops.yaml
+images:
+  - name: ghcr.io/alex1scastillo/store-api
+    newTag: main # {"$imagepolicy": "flux-system:store-api:tag"}
+  - name: ghcr.io/alex1scastillo/store-web
+    newTag: main # {"$imagepolicy": "flux-system:store-web:tag"}
+  - name: ghcr.io/alex1scastillo/store-worker
+    newTag: main # {"$imagepolicy": "flux-system:store-worker:tag"}

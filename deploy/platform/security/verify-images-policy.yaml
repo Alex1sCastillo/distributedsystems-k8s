@@ -1,0 +1,27 @@
+# Politica de Kyverno (se aplica a mano despues de instalar Kyverno, ver guia fase 7):
+# las imagenes ghcr.io/alex1scastillo/* deben estar firmadas por el workflow release.yml (firma keyless).
+# Empieza en modo Audit (solo reporta); cambia a Enforce cuando confirmes que las firmas validan.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-store-images
+spec:
+  validationFailureAction: Audit
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: verify-cosign-signature
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["store"]
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/alex1scastillo/*"
+          attestors:
+            - entries:
+                - keyless:
+                    subject: "https://github.com/Alex1sCastillo/distributedsystems-k8s/.github/workflows/release.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev

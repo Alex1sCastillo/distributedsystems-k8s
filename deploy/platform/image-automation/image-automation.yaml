@@ -1,0 +1,102 @@
+# Automatizacion de imagenes (Flux): cada 5 min revisa GHCR; si hay una etiqueta main-<sha>-<fecha> nueva,
+# actualiza deploy/overlays/dev/kustomization.yaml en Git (commit de fluxcdbot) y Flux la despliega.
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: store-api
+  namespace: flux-system
+spec:
+  image: ghcr.io/alex1scastillo/store-api
+  interval: 5m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: store-api
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: store-api
+  filterTags:
+    pattern: '^main-[a-f0-9]+-(?P<ts>[0-9]+)$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: store-web
+  namespace: flux-system
+spec:
+  image: ghcr.io/alex1scastillo/store-web
+  interval: 5m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: store-web
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: store-web
+  filterTags:
+    pattern: '^main-[a-f0-9]+-(?P<ts>[0-9]+)$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: store-worker
+  namespace: flux-system
+spec:
+  image: ghcr.io/alex1scastillo/store-worker
+  interval: 5m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: store-worker
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: store-worker
+  filterTags:
+    pattern: '^main-[a-f0-9]+-(?P<ts>[0-9]+)$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: store-dev
+  namespace: flux-system
+spec:
+  interval: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        email: fluxcdbot@users.noreply.github.com
+        name: fluxcdbot
+      messageTemplate: |
+        deploy(dev): actualiza imagenes [skip ci]
+
+        {{ .Changed.Summary }}
+    push:
+      branch: main
+  update:
+    path: ./deploy/overlays/dev
+    strategy: Setters

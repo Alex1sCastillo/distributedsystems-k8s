@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: messaging
+resources:
+  - secrets.sops.yaml
+  - rabbitmq.yaml
+  - bootstrap-job.yaml
+  - networkpolicies.yaml
+configMapGenerator:
+  # Topologia versionada en messaging/topology.json (el nombre lleva un hash: si cambia, el Job se recrea).
+  - name: rabbitmq-topology
+    files:
+      - topology.json=../../../messaging/topology.json

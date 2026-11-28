@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: github-token
+type: Opaque
+stringData:
+    token: ENC[AES256_GCM,data:F8DvxBSGF1XSBkNsfZytMtOuuAmXts4gLYUdzRKAKe0PqD2ZRfwvKA==,iv:mDKWUAw+CfFa+KA3cH2HNee33t1KsZJWqVDMBdyRd7A=,tag:NCoIR4q77ztGFYpGE2n0Ew==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlaExueUZYanp2Kyt0QWR1
+            Mjl1eWx2NTMvU0RER3NpRHRvb2UzMDVkdWhVClVyblBkWTlnVGx5ekdBR3dhN2sv
+            SkJWU1E4WXhNMVVqMUNiV2dSS3BsdXMKLS0tIGlKcDVSS002cmw0UkJ0Sk8wTnc0
+            emllTk5tWFZHY0NrbWU0QUhiWCtyOUUKzLUHUiyj+LVDiDgI5bocV5TBrrXPeBwW
+            /eye9WnoDMfDll4NsBGoszM1RCzxgElZcHL4Ok15rbOap5aWdMhHFA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1hcxmzj90965l52af34yh28hdd7rn4ed0j36v03su9w8akzuxka3sq7p8nv
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-11-28T04:11:16Z"
+    mac: ENC[AES256_GCM,data:TsNN3oeY3pJNyF1jAga6NA2AjNlkshdu+8M9J+COU9YJHRk3apS0elhZ+TZXFbopwuyLFAt6W75RhdkvAEWa9PpsNYD0orEy9TfPC7Kfti4eh/KI0xw18bQ9+LyAN7DKyJnnB55zvzdrRuAXJFs7W+5udhwGEEHErPUjesG8nhI=,iv:xLmj3OxxREdrO1n1LxSkgr4qsbXDmmowNoK9Ke/SYGk=,tag:wJkL8+Z/TsPkCNXyA1miqw==,type:str]
+    version: 3.13.3

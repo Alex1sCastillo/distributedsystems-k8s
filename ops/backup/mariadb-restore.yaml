@@ -1,0 +1,11 @@
+# Restaura el respaldo store-backup en el cluster Galera. Aplicar a mano despues de un desastre (o en la prueba).
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Restore
+metadata:
+  name: store-restore
+  namespace: mariadb
+spec:
+  mariaDbRef:
+    name: store-galera
+  backupRef:
+    name: store-backup

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tienda distribuida (Kubernetes)</title>
+  <link rel="stylesheet" href="/catalog.css">
+</head>
+<body>
+  <h1>Tienda distribuida</h1>
+  <p id="served-by">Atendido por: <span id="web-node">...</span></p>
+
+  <section aria-labelledby="api-explorer-title">
+    <h2 id="api-explorer-title">Explorador de la API</h2>
+    <label for="api-endpoint">Endpoint</label>
+    <select id="api-endpoint">
+      <option value="/products/cheapest">GET /products/cheapest: productos mas baratos</option>
+      <option value="/products/ST-001/reviews">GET /products/ST-001/reviews: resenas</option>
+      <option value="/">GET /: informacion de la API</option>
+      <option value="/health">GET /health: salud de todas las dependencias</option>
+    </select>
+    <button id="query-api" type="button">Consultar</button>
+    <button id="clear-cache" type="button">Limpiar cache de Redis</button>
+    <p id="api-result-status" role="status"></p>
+    <pre id="api-result" aria-live="polite"></pre>
+  </section>
+
+  <section aria-labelledby="review-title">
+    <h2 id="review-title">Enviar una resena (asincrona por RabbitMQ)</h2>
+    <form id="review-form">
+      <label>Nombre <input name="reviewer" required maxlength="80"></label>
+      <label>Calificacion <input name="rating" type="number" min="1" max="5" value="5" required></label>
+      <label>Comentario <input name="comment" required maxlength="1000"></label>
+      <button type="submit">Enviar</button>
+    </form>
+    <p id="review-status" role="status"></p>
+  </section>
+
+  <section aria-labelledby="traces-title">
+    <h2 id="traces-title">Trazas distribuidas (OpenTelemetry)</h2>
+    <p>Cada fila es una peticion. Copia el <em>trace id</em> y buscalo en Grafana, Explore, origen Tempo.</p>
+    <table class="traces">
+      <thead><tr><th>Peticion</th><th>HTTP</th><th>ms</th><th>Nodo web</th><th>Nodo API</th><th>Trace id</th></tr></thead>
+      <tbody id="trace-rows"></tbody>
+    </table>
+  </section>
+
+  <h2>Diez productos mas baratos</h2>
+  <p id="status">Cargando productos...</p>
+  <ol id="products"></ol>
+  <h2>Resenas recientes (ST-001)</h2>
+  <p id="reviews-status">Cargando resenas...</p>
+  <ul id="reviews"></ul>
+  <script src="/app.js" defer></script>
+</body>
+</html>

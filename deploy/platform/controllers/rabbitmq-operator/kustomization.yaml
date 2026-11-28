@@ -1,0 +1,6 @@
+# RabbitMQ Cluster Operator, version fija descargada con scripts/fetch-vendor.sh
+# (el archivo cluster-operator.yml se guarda en el repo para que Flux no dependa de GitHub Releases).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cluster-operator.yml

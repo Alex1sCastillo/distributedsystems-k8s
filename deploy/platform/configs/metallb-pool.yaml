@@ -1,0 +1,23 @@
+# IPs de tu LAN que MetalLB puede usar como IP virtual. CAMBIA el rango por 3 IPs libres de tu red
+# (fuera del rango DHCP del router). La primera queda fija para Traefik (traefik-config.yaml).
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: lan-pool
+  namespace: metallb-system
+spec:
+  addresses:
+    - 192.168.1.240-192.168.1.242
+---
+# Solo los nodos por cable anuncian la IP virtual (las redes Wi-Fi manejan mal el ARP de otras IPs).
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: lan-l2
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - lan-pool
+  nodeSelectors:
+    - matchLabels:
+        lab.store/link: wired

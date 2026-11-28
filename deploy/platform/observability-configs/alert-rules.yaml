@@ -1,0 +1,239 @@
+# Reglas de alerta de Grafana (se cargan al arrancar el pod lgtm; tras cambiarlas: kubectl -n observability rollout restart deploy/lgtm)
+apiVersion: 1
+groups:
+- orgId: 1
+  name: tienda
+  folder: Tienda
+  interval: 1m
+  rules:
+  - uid: api-p95
+    title: 'API: p95 de latencia > 200 ms (SLO)'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      proyecto: tienda
+    annotations:
+      summary: El p95 de la API supera el objetivo de 200 ms.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~".*store-api"}[5m])))
+        instant: true
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.2
+  - uid: api-errors
+    title: 'API: errores 5xx > 1 %'
+    condition: C
+    for: 2m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+      proyecto: tienda
+    annotations:
+      summary: Mas del 1 % de las peticiones a la API fallan.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum(rate(http_server_request_duration_seconds_count{job=~".*store-api",http_response_status_code=~"5.."}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{job=~".*store-api"}[5m])),
+          1e-9)
+        instant: true
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.01
+  - uid: galera-size
+    title: 'Galera: menos de 3 nodos'
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      proyecto: tienda
+    annotations:
+      summary: El cluster Galera perdio un nodo.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: max(mysql_global_status_wsrep_cluster_size)
+        instant: true
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 3
+  - uid: queue-backlog
+    title: 'RabbitMQ: reviews.created con mas de 100 mensajes'
+    condition: C
+    for: 2m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      proyecto: tienda
+    annotations:
+      summary: Los workers no alcanzan a procesar las resenas (atraso en la cola).
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum(rabbitmq_detailed_queue_messages_ready{queue="reviews.created"})
+        instant: true
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 100
+  - uid: queue-dlq
+    title: 'RabbitMQ: mensajes en la DLQ'
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      proyecto: tienda
+    annotations:
+      summary: Hay resenas que fallaron 5 veces o eran invalidas (reviews.dlq).
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum(rabbitmq_detailed_queue_messages_ready{queue="reviews.dlq"})
+        instant: true
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: queue-consumers
+    title: 'RabbitMQ: reviews.created sin consumidores'
+    condition: C
+    for: 2m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+      proyecto: tienda
+    annotations:
+      summary: Ningun worker esta consumiendo resenas.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum(rabbitmq_detailed_queue_consumers{queue="reviews.created"})
+        instant: true
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: slo-burn
+    title: 'SLO 99.9 %: consumo rapido del presupuesto de errores'
+    condition: C
+    for: 2m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+      proyecto: tienda
+    annotations:
+      summary: La tasa de errores consume el presupuesto 14.4 veces mas rapido de lo permitido (ventanas de 1 h y 5 min).
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum(rate(http_server_request_duration_seconds_count{job=~".*store-api",http_response_status_code=~"5.."}[1h])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{job=~".*store-api"}[1h])),
+          1e-9)
+        instant: true
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: B
+        expr: sum(rate(http_server_request_duration_seconds_count{job=~".*store-api",http_response_status_code=~"5.."}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{job=~".*store-api"}[5m])),
+          1e-9)
+        instant: true
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: math
+        expression: $A > 0.0144 && $B > 0.0144

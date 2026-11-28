@@ -1,0 +1,30 @@
+# /etc/rancher/k3s/config.yaml generado por OpenTofu (modulo k3s-nodes). No editar a mano.
+%{ if cluster_init ~}
+cluster-init: true
+%{ else ~}
+server: https://${first_ip}:6443
+%{ endif ~}
+token: "${token}"
+node-name: ${node_name}
+node-ip: ${node_ip}
+advertise-address: ${node_ip}
+flannel-iface: ${iface}
+write-kubeconfig-mode: "0600"
+tls-san:
+%{ for san in tls_sans ~}
+  - ${san}
+%{ endfor ~}
+disable:
+  - servicelb
+secrets-encryption: true
+node-label:
+  - lab.store/link=${link}
+etcd-arg:
+  - heartbeat-interval=250
+  - election-timeout=2500
+kube-apiserver-arg:
+  - audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log
+  - audit-policy-file=/etc/rancher/k3s/audit-policy.yaml
+  - audit-log-maxage=7
+  - audit-log-maxbackup=3
+  - audit-log-maxsize=50

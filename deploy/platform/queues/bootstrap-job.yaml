@@ -1,0 +1,87 @@
+# Crea los usuarios de la app (minimo privilegio) y carga la topologia (exchanges, colas, DLQ)
+# usando la API de administracion de RabbitMQ. Es idempotente: se puede repetir sin problema.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rabbitmq-bootstrap
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 20
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rabbitmq-bootstrap
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bootstrap
+          image: curlimages/curl:8.11.1
+          env:
+            - name: ADMIN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-default-user
+                  key: username
+            - name: ADMIN_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-default-user
+                  key: password
+            - name: API_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-store-users
+                  key: api-password
+            - name: WORKER_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-store-users
+                  key: worker-password
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              API=http://rabbitmq.messaging.svc.cluster.local:15672/api
+              AUTH="$ADMIN_USER:$ADMIN_PASS"
+              until curl -sf -u "$AUTH" "$API/overview" > /dev/null; do echo "esperando a RabbitMQ..."; sleep 5; done
+              echo "creando usuarios"
+              curl -sf -u "$AUTH" -X PUT -H 'content-type: application/json' \
+                -d "{\"password\":\"$API_PASS\",\"tags\":\"\"}" "$API/users/store-api"
+              curl -sf -u "$AUTH" -X PUT -H 'content-type: application/json' \
+                -d "{\"password\":\"$WORKER_PASS\",\"tags\":\"\"}" "$API/users/store-worker"
+              echo "permisos minimos"
+              # store-api: solo publica en store.events.
+              curl -sf -u "$AUTH" -X PUT -H 'content-type: application/json' \
+                -d '{"configure":"^$","write":"^store\\.events$","read":"^$"}' "$API/permissions/%2F/store-api"
+              # store-worker: consume las colas y publica en events, retry y dlx.
+              curl -sf -u "$AUTH" -X PUT -H 'content-type: application/json' \
+                -d '{"configure":"^$","write":"^store\\.(events|retry|dlx)$","read":"^(reviews|catalog)\\..*"}' "$API/permissions/%2F/store-worker"
+              echo "cargando topologia"
+              curl -sf -u "$AUTH" -X POST -H 'content-type: application/json' \
+                --data-binary @/topology/topology.json "$API/definitions"
+              echo "listo"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: topology
+              mountPath: /topology
+      volumes:
+        - name: topology
+          configMap:
+            name: rabbitmq-topology

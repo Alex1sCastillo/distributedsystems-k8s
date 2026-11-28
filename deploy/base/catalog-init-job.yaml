@@ -1,0 +1,61 @@
+# Migracion del esquema (MariaDB) e indices (MongoDB). Idempotente.
+# Usa el usuario store_migrator (con permisos DDL) y se conecta directo al primario de Galera.
+# "force: enabled" hace que Flux recree el Job cuando cambia la imagen: cada version corre su migracion.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: catalog-init
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: catalog-init
+        app.kubernetes.io/part-of: store
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: store-api
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: init
+          image: ghcr.io/alex1scastillo/store-api:main
+          command: ["node", "init-db.js"]
+          envFrom:
+            - configMapRef:
+                name: store-config
+          env:
+            - name: NODE_OPTIONS
+              value: ""
+            - name: DB_HOST
+              value: store-galera-primary.mariadb.svc.cluster.local
+            - name: DB_USER
+              value: store_migrator
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: store-secrets
+                  key: DB_MIGRATOR_PASSWORD
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: store-secrets
+                  key: MONGO_PASSWORD
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://store.lab/schemas/catalog.changed.v1.json",
+  "title": "catalog.changed v1",
+  "description": "Un producto del catalogo cambio: hay que invalidar las claves store:products:* de Redis.",
+  "type": "object",
+  "required": ["sku"],
+  "properties": {
+    "sku": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,32}$" },
+    "price": { "type": "number", "minimum": 0 }
+  }
+}

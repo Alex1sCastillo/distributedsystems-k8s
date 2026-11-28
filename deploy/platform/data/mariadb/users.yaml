@@ -1,0 +1,101 @@
+# Usuarios con minimo privilegio (ToDo punto 6):
+#  - store_app: solo DML sobre store.* (la API y el worker).
+#  - store_migrator: DDL sobre store.* (solo el Job de migracion catalog-init).
+#  - proxysql_monitor: solo lectura de estado (ProxySQL y mysqld-exporter).
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Database
+metadata:
+  name: store
+spec:
+  mariaDbRef:
+    name: store-galera
+  characterSet: utf8mb4
+  collate: utf8mb4_general_ci
+  cleanupPolicy: Skip
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: User
+metadata:
+  name: store-app
+spec:
+  name: store_app
+  mariaDbRef:
+    name: store-galera
+  passwordSecretKeyRef:
+    name: mariadb-credentials
+    key: store-app-password
+  maxUserConnections: 200
+  host: "%"
+  cleanupPolicy: Delete
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Grant
+metadata:
+  name: store-app
+spec:
+  mariaDbRef:
+    name: store-galera
+  privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"]
+  database: store
+  table: "*"
+  username: store_app
+  host: "%"
+  cleanupPolicy: Delete
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: User
+metadata:
+  name: store-migrator
+spec:
+  name: store_migrator
+  mariaDbRef:
+    name: store-galera
+  passwordSecretKeyRef:
+    name: mariadb-credentials
+    key: store-migrator-password
+  maxUserConnections: 5
+  host: "%"
+  cleanupPolicy: Delete
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Grant
+metadata:
+  name: store-migrator
+spec:
+  mariaDbRef:
+    name: store-galera
+  privileges: ["SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "ALTER", "INDEX", "DROP", "REFERENCES"]
+  database: store
+  table: "*"
+  username: store_migrator
+  host: "%"
+  cleanupPolicy: Delete
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: User
+metadata:
+  name: proxysql-monitor
+spec:
+  name: proxysql_monitor
+  mariaDbRef:
+    name: store-galera
+  passwordSecretKeyRef:
+    name: mariadb-credentials
+    key: monitor-password
+  maxUserConnections: 20
+  host: "%"
+  cleanupPolicy: Delete
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Grant
+metadata:
+  name: proxysql-monitor
+spec:
+  mariaDbRef:
+    name: store-galera
+  privileges: ["PROCESS", "REPLICATION CLIENT"]
+  database: "*"
+  table: "*"
+  username: proxysql_monitor
+  host: "%"
+  cleanupPolicy: Delete
