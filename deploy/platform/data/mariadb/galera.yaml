@@ -9,6 +9,7 @@ spec:
     name: mariadb-credentials
     key: root-password
   replicas: 3
+  image: mariadb:11.4
   galera:
     enabled: true
   storage:
