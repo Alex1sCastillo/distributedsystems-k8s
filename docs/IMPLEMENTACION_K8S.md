@@ -22,9 +22,12 @@ Qué se demostró con evidencia (ver [PLAN-ESTADO.md](PLAN-ESTADO.md) para el de
 
 - 3 nodos en Ready y 20 comprobaciones de punta a punta correctas, 0 con falla (E04, E07).
 - Flux informa en GitHub el estado de 11 Kustomizations y publica el commit de la imagen nueva (E03).
-- Carga de 10 minutos con 2.0 a 2.4 mil peticiones por segundo, p95 entre 24 y 37 ms y caché al 100 % (E23); rampa de
+- Pruebas k6 de smoke, carga, estrés, pico, resistencia y caché. La carga de 10 minutos con 50 usuarios sostuvo 2,127 req/s con
+  p95 de 55 ms y 0.02 % de fallas (E23, resultados/); la resistencia de 20 minutos, 1,804 req/s con 0.006 % de fallas. Rampa de
   ApacheBench de 10 a 400 concurrentes con 0 fallas en 20,000 peticiones (E24).
-- Pérdida de un nodo completo: Nagios marcó CRITICAL la caída en cuanto se apagó la VM (02:10, precisión de minuto) y la tienda siguió respondiendo (E15 a E18).
+- 11 escenarios de falla con sonda continua (pods, primarios de las bases, drain y pérdida de un nodo): 8 con 100 % de disponibilidad
+  y 3 entre 99.48 y 99.80 %. La caída más larga fue de unos 2 segundos. Además, con k3s-vm2 apagada, Nagios lo marcó CRITICAL en el mismo minuto y la tienda
+  siguió respondiendo (E15 a E18).
 - Lo que no se hizo o quedó parcial está en la sección 6 y en [PLAN-ESTADO.md](PLAN-ESTADO.md).
 
 ## 2. Equipo, computadoras y nodos
@@ -72,7 +75,7 @@ nodos y el quórum. Se tolera la caída de la laptop o de una de las VM.
 | 5 | Flux con `dependsOn`, automatización de imágenes, SOPS + age, notificaciones a GitHub; `prod` desde la rama `release` | `clusters/prod` está definido pero no se aplica (un solo juego de máquinas) |
 | 6 | OpenTelemetry en navegador, Nginx, API y worker; colector agente (DaemonSet) + gateway; Grafana con Loki, Tempo y Prometheus; dashboards RED, caché, Galera, RabbitMQ y nodos; SLO con alertas de burn rate; Nagios externo | Por memoria se usa `grafana/otel-lgtm` (monolítico), que trae Prometheus en lugar de Mimir |
 | 7 | Pod Security `restricted`, contenedores sin root, NetworkPolicies, usuarios de mínimo privilegio, SOPS, TLS con cert-manager, auth básica y rate limit en Traefik, Trivy + cosign + SBOM | Wazuh y kube-bench no se ejecutaron; Kyverno está definido pero suspendido por memoria |
-| 8 | Pruebas de desempeño (ApacheBench y carga de 10 minutos), pérdida de un nodo, respaldo, runbooks | Sin corte gradual, sin Chaos Mesh (suspendido por memoria) y sin los perfiles k6 de estrés, pico y resistencia |
+| 8 | Pruebas k6 (smoke, carga, estrés, pico, resistencia, caché) y ApacheBench; 11 escenarios de falla con sonda continua (`perf/resilience.sh`); pérdida de un nodo con Nagios; respaldo; runbooks | Sin corte gradual ni Chaos Mesh (suspendido por memoria) |
 
 ## 4. Cómo se ejecuta
 
@@ -88,19 +91,50 @@ flux get kustomizations --watch                              # Flux aplica el re
 
 ## 5. Resultados
 
+Las salidas completas de cada corrida están en [evidencias/resultados/](evidencias/resultados/).
+
 ### 5.1 Cómo se comprobó que funciona
 
 `perf/checks-k8s.sh` terminó con **20 comprobaciones correctas y 0 con falla** (E07): pods repartidos entre nodos,
 la API de punta a punta con HTTPS, Galera con 3 nodos, ProxySQL (escrituras en `store-galera-0`, lecturas en las
 otras dos), MongoDB con 3 miembros, Redis con Sentinel, RabbitMQ con 3 nodos y observabilidad.
+`perf/reviews-async.sh` envió 150 reseñas en 16 s: no faltó ninguna en MongoDB y el reenvío con la misma clave no creó un duplicado.
 
-### 5.2 Desempeño
+### 5.2 Desempeño con k6
 
-Detalle y comparación con Compose en [RESULTADOS_DESEMPENO.md](RESULTADOS_DESEMPENO.md). En resumen: la prueba de carga
-de 10 minutos sostuvo entre 2.0 y 2.4 mil peticiones por segundo con p95 de 24 a 37 ms (E23) y la rampa de ApacheBench
-llegó a 2,676 req/s con 400 conexiones concurrentes sin una sola falla en 20,000 peticiones (E24).
+| Perfil | Usuarios virtuales | Duración aprox. | Peticiones | Req/s | p95 (ms) | p99 (ms) | Fallidas | Umbral p95 < 200 ms |
+|---|---|---|---|---|---|---|---|---|
+| smoke | 2 | 30 s | 6,034 | 201.07 | 13.60 | 44.97 | 0 (0.00 %) | Cumple |
+| load | 50 | 10 min | 1,276,938 | 2,127.57 | 55.24 | 118.77 | 271 (0.02 %) | Cumple |
+| stress | hasta 400 | 5.5 min | 829,820 | 2,514.57 | 221.95 | 464.31 | 57 (0.007 %) | No cumple |
+| spike | 5 a 300 | 90 s | 149,743 | 1,663.66 | 212.16 | 349.58 | 0 (0.00 %) | No cumple |
+| soak | 30 | 20 min | 2,164,740 | 1,803.77 | 32.23 | 76.44 | 133 (0.006 %) | Cumple |
+| cache | 1 | 1 min | 177 | 2.94 | 9.54 | 11.33 | 0 (0.00 %) | Cumple |
 
-### 5.3 Pérdida de un nodo (30/11/2026)
+En estrés y pico el p95 supera el umbral de 200 ms (222 y 212 ms), con 0.007 % y 0 % de peticiones fallidas. En la carga hubo 271 fallidas
+y la petición más lenta llegó al tiempo máximo de 30 s; cumple el umbral de menos de 1 % de fallas, pero no se investigó la causa. Grafana (E23) mide p95
+de 24 a 37 ms en la API, menor que el de k6, que probablemente incluye además la red, MetalLB y Traefik. Detalle y comparación con Compose en
+[RESULTADOS_DESEMPENO.md](RESULTADOS_DESEMPENO.md).
+
+### 5.3 Fallas provocadas (con sonda continua)
+
+| Escenario | Qué se provocó | Peticiones | Fallidas | Disponibilidad | Caída más larga | p95 (s) |
+|---|---|---|---|---|---|---|
+| web-pod | Se borra un pod de store-web | 210 | 0 | 100.00 % | 0 s | 0.018 |
+| api-pod | Se borra un pod de store-api | 206 | 1 | 99.51 % | ~1 s | 0.019 |
+| traefik-pod | Se borra el pod de Traefik | 208 | 0 | 100.00 % | 0 s | 0.033 |
+| proxysql-pod | Se borra un pod de ProxySQL | 211 | 0 | 100.00 % | 0 s | 0.015 |
+| galera-primary | Se borra el pod de Galera que recibe las escrituras | 313 | 0 | 100.00 % | 0 s | 0.018 |
+| mongo-primary | Se borra el primario de MongoDB | 316 | 0 | 100.00 % | 0 s | 0.015 |
+| redis-master | Se borra el maestro de Redis (redis-replication-0) | 226 | 0 | 100.00 % | 0 s | 0.318 |
+| rabbitmq-pod | Se borra rabbitmq-server-0 | 219 | 0 | 100.00 % | 0 s | 0.319 |
+| worker-all | Se borran los pods del worker | 154 | 0 | 100.00 % | 0 s | 0.319 |
+| node-drain | Drain de un nodo | 383 | 2 | 99.48 % | ~2 s | 0.323 |
+| node-loss | Pérdida de un nodo | 499 | 1 | 99.80 % | ~1 s | 0.325 |
+
+Los 11 escenarios mantuvieron el servicio; la peor caída fue de unos 2 segundos (drain de un nodo). La latencia de las sondas de Redis, RabbitMQ, workers, drain y pérdida de nodo es de unos 0.3 s en la mediana, contra 0.01 s en las otras. El resumen no dice por qué y no se investigó, así que no se comparan entre sí.
+
+### 5.4 Pérdida de un nodo con Nagios (30/11/2026)
 
 | Hora | Qué pasó | Evidencia |
 |---|---|---|
@@ -116,14 +150,13 @@ atendiendo con 2 de 3 nodos. Detalle y límites de la medición en [RESULTADOS_D
 ## 6. Alcance: qué quedó hecho, parcial y pendiente
 
 Hecho con evidencia: infraestructura como código y cluster HA, GitOps con Flux, CI/CD con SBOM, datos con operadores,
-RabbitMQ con DLQ, observabilidad (dashboards, trazas, logs, alertas y SLO), Nagios externo, TLS, pérdida de un nodo,
-carga y rampa de concurrencia, respaldo de MongoDB y exportación de RabbitMQ.
+RabbitMQ con DLQ y reseñas asíncronas con idempotencia, observabilidad (dashboards, trazas, logs, alertas y SLO), Nagios externo,
+TLS, las seis pruebas k6 y la rampa de ApacheBench, 11 escenarios de falla con sonda continua, respaldo de MongoDB y exportación de RabbitMQ.
 
-Parcial: etiquetas semver, OIDC, promoción a `prod`, LGTM monolítico, verificación de firmas con Kyverno (suspendido),
-pruebas de desempeño (faltan perfiles k6), resiliencia (solo nodo completo), respaldo (falta evidencia de la
-restauración), caso 1 de colas (sin captura de idempotencia ni reintentos) y Dependabot (6 PR sin fusionar).
+Parcial: etiquetas semver, OIDC, promoción a `prod`, LGTM monolítico, verificación de firmas con Kyverno (suspendido), respaldo
+(falta evidencia de la restauración de MariaDB) y Dependabot (6 PR sin fusionar).
 
-No hecho: Wazuh, kube-bench, KEDA, corte gradual entre Compose y K3s, Chaos Mesh.
+No hecho: Wazuh, kube-bench, KEDA, corte gradual entre Compose y K3s. Chaos Mesh no se usó: las fallas se provocaron con `perf/resilience.sh`.
 
 La tabla completa, punto por punto, está en [PLAN-ESTADO.md](PLAN-ESTADO.md).
 
@@ -143,9 +176,12 @@ La tabla completa, punto por punto, está en [PLAN-ESTADO.md](PLAN-ESTADO.md).
 
 ## 8. Conclusiones
 
-- Un cluster de 3 nodos reales en 2 computadoras tolera la pérdida de cualquier nodo: con k3s-vm2 apagada, Nagios la
-  marcó CRITICAL en el mismo minuto (02:10) y los chequeos de la tienda (catálogo, HTTPS, salud de dependencias y Grafana)
-  siguieron en OK.
+- Un cluster de 3 nodos reales en 2 computadoras tolera fallas: en 11 escenarios con sonda continua (pods, primarios de las bases,
+  drain y pérdida de un nodo) la disponibilidad fue de 99.48 a 100 % y la caída más larga, de unos 2 segundos. Con k3s-vm2 apagada, Nagios la
+  marcó CRITICAL en el mismo minuto (02:10) y los chequeos de la tienda siguieron en OK.
+- Bajo carga, el cluster sostiene de 1.7 a 2.5 mil req/s según el perfil, con p95 de 32 a 222 ms. Con los mismos perfiles de usuarios, supera
+  a Compose en carga (2,127 contra 1,288 req/s), en pico (p95 212 contra 810 ms) y en resistencia (0.006 % de fallas contra 10.03 % de 502).
+  En el smoke tiene más latencia (13.6 contra 3 ms), probablemente por el salto extra de MetalLB, Traefik y la red entre nodos.
 - GitOps funciona como cadena de entrega: el commit llega a Actions, GHCR guarda la imagen, el bot de Flux hace el
   commit de la imagen nueva y Flux informa su estado en GitHub (E03, E21). También corrige el drift: revirtió los
   cambios manuales durante la recuperación de Galera.
@@ -155,5 +191,5 @@ La tabla completa, punto por punto, está en [PLAN-ESTADO.md](PLAN-ESTADO.md).
   de respaldo (E25) son consecuencia de permisos estrictos que todavía faltan por ajustar.
 - La memoria es el límite práctico: con 3 nodos y observabilidad completa se usan entre 3.7 y 7 GiB por nodo (E12), por
   eso Kyverno y Chaos Mesh quedaron suspendidos y Wazuh sin instalar.
-- Los números de K3s y de Compose no son directamente comparables (otro hardware, otras herramientas y otros perfiles de
-  prueba), pero están en el mismo orden de magnitud: unos 2 a 3 mil req/s por la misma API.
+- Los números de K3s y de Compose se midieron en hardware y red distintos (un host contra tres nodos, uno por Wi-Fi), así que la comparación
+  es de orden de magnitud.

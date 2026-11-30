@@ -50,7 +50,7 @@ Estados:
 | Exchanges, colas, DLQ y esquemas versionados en Git | Hecho | messaging/topology.json, messaging/schemas/, deploy/platform/queues/bootstrap-job.yaml | E20 | La DLQ reviews.dlq recibió el mensaje inválido de la prueba. |
 | Alertas de profundidad, consumer lag y DLQ | Hecho | deploy/platform/observability-configs/alert-rules.yaml | E13, E19 |  |
 | Autoescalado de workers por cola (KEDA) | No hecho |  |  | Opcional en el plan. El worker escala por CPU con HPA. |
-| Caso 1: reseñas asíncronas con idempotencia, reintentos con espera y DLQ | Parcial | application/src/reviews.js, worker/src/handlers.js | E07, E20 | Flujo asíncrono y DLQ demostrados; no hay captura de la prueba de 100 reseñas con idempotencia ni de los reintentos. |
+| Caso 1: reseñas asíncronas con idempotencia, reintentos con espera y DLQ | Hecho | application/src/reviews.js, worker/src/handlers.js | E07, E20, resultados/reviews-async-*.txt | 150 reseñas enviadas en 16 s y 0 faltantes en MongoDB; el reenvío con la misma clave no duplica (idempotencia). Los reintentos con espera no tienen captura propia. |
 | Caso 2: invalidación de caché con catalog.changed | Implementado, sin captura | application/src/server.js, worker/index.js |  | Sin captura. Ver el hallazgo de ACCESS_REFUSED en la sección de problemas. |
 | Caso 3: calentamiento de caché y protección contra estampida con catalog.refresh | Implementado, sin captura | application/src/cache.js | E23 | La tasa de aciertos de caché llega a 100 % bajo carga (E23); no hay captura del evento catalog.refresh. |
 
@@ -107,8 +107,8 @@ Estados:
 | Punto del plan | Estado | Dónde | Evidencia | Nota |
 |---|---|---|---|---|
 | Compose y K3s en paralelo; corte gradual por pesos | No hecho | ops/cutover/weighted-routing.yaml |  | Definido en el repositorio, no se ejecutó. |
-| Pruebas de desempeño | Parcial | perf/run-k6.sh, perf/run-ab-ramp.sh | E23, E24 | Carga de 10 minutos y rampa de concurrencia con ApacheBench. Faltan los perfiles k6 de smoke, estrés, pico y resistencia. |
-| Resiliencia: pods, nodos y Chaos Mesh | Parcial | perf/resilience.sh, perf/chaos/, perf/probe.sh | E15 a E18 | Pérdida de un nodo completo demostrada con Nagios. Chaos Mesh está suspendido por memoria; no hay resultados de las fallas de pods ni de la sonda. |
+| Pruebas de desempeño | Hecho | perf/run-k6.sh, perf/run-ab-ramp.sh | E23, E24, resultados/k6-*.txt | k6 smoke, carga, estrés, pico, resistencia y caché, más la rampa con ApacheBench. En estrés y pico el p95 (222 y 212 ms) pasa el umbral de 200 ms; el resto cumple. |
+| Resiliencia: fallas de pods y de nodos (Chaos Mesh es opcional) | Hecho | perf/resilience.sh, perf/probe.sh | E15 a E18, resultados/res-* | 11 escenarios con sonda continua: web, API, Traefik, ProxySQL, primario de Galera, primario de MongoDB, maestro de Redis, nodo de RabbitMQ, workers, drain de un nodo y pérdida de un nodo. 8 con 100 % de disponibilidad y 3 entre 99.48 y 99.80 %. Chaos Mesh no se usó (suspendido por memoria). |
 | Respaldo y restauración de MariaDB, MongoDB y RabbitMQ | Parcial | ops/backup/ | E25 | Respaldo de MongoDB y exportación de RabbitMQ demostrados. Falta la captura de la restauración (el conteo de MariaDB debe volver de 11 a 12). |
 | Runbooks: despliegue, rollback, pérdida de nodo, cola acumulada, incidente de seguridad | Hecho | docs/runbooks/ |  |  |
 | HAProxy y Keepalived fuera del camino de producción | Hecho | deploy/base/ingress.yaml | E01 | El camino en K3s es MetalLB, Traefik y Services. |
@@ -117,9 +117,9 @@ Estados:
 
 | Estado | Puntos |
 |---|---|
-| Hecho | 29 |
+| Hecho | 32 |
 | Implementado, sin captura | 11 |
-| Parcial | 10 |
+| Parcial | 7 |
 | No hecho | 4 |
 | No aplica | 2 |
 
