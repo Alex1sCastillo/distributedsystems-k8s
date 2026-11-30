@@ -8,8 +8,8 @@ resources:
   - store-secrets.sops.yaml
 images:
   - name: ghcr.io/alex1scastillo/store-api
-    newTag: main-4058809-20261128042934 # {"$imagepolicy": "flux-system:store-api:tag"}
+    newTag: main-97c50e9-20261130055355 # {"$imagepolicy": "flux-system:store-api:tag"}
   - name: ghcr.io/alex1scastillo/store-web
     newTag: main-97c50e9-20261130055356 # {"$imagepolicy": "flux-system:store-web:tag"}
   - name: ghcr.io/alex1scastillo/store-worker
-    newTag: main-4058809-20261128042934 # {"$imagepolicy": "flux-system:store-worker:tag"}
+    newTag: main-97c50e9-20261130055356 # {"$imagepolicy": "flux-system:store-worker:tag"}
