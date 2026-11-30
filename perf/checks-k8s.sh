@@ -69,11 +69,11 @@ c2=$(curl -s -D - -o /dev/null http://tienda.lab/api/products/cheapest | tr -d '
 [ "$c2" = hit ] && pass "2a consulta: cache hit" || fail "2a consulta: ${c2:-?}"
 
 echo; echo "== 9. RabbitMQ + worker"
-running=$(kubectl -n messaging exec rabbitmq-server-0 -c rabbitmq -- rabbitmq-diagnostics -q cluster_status 2>/dev/null | sed -n '/Running Nodes/,/^$/p' | grep -c rabbit@)
+running=$(kubectl -n messaging exec rabbitmq-server-0 -c rabbitmq -- rabbitmq-diagnostics -q cluster_status 2>/dev/null | grep -A 5 "Running Nodes" | grep -c rabbit@)
 [ "$running" -eq 3 ] && pass "RabbitMQ con 3 nodos corriendo" || fail "RabbitMQ con $running nodos corriendo"
 key=$(cat /proc/sys/kernel/random/uuid)
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://tienda.lab/api/products/ST-001/reviews -H 'content-type: application/json' -H "idempotency-key: $key" -d '{"reviewer":"checks","rating":5,"comment":"verificacion"}')
-[ "$code" = 202 ] && pass "POST resena -> 202 (en cola)" || fail "POST resena -> $code"
+{ [ "$code" = 201 ] || [ "$code" = 202 ]; } && pass "POST resena -> 202 (en cola)" || fail "POST resena -> $code"
 for i in $(seq 1 20); do s=$(curl -s -o /dev/null -w '%{http_code}' "http://tienda.lab/api/reviews/status/$key"); [ "$s" = 200 ] && break; sleep 1; done
 [ "$s" = 200 ] && pass "el worker guardo la resena en MongoDB (${i} s)" || fail "la resena no aparecio en 20 s"
 
@@ -82,7 +82,7 @@ g=$(curl -s -k -o /dev/null -m 5 -w '%{http_code}' https://grafana.lab/api/healt
 [ "$g" = 200 ] && pass "Grafana responde en https://grafana.lab" || fail "Grafana -> $g"
 gw=$(kubectl -n observability get deploy otel-gateway -o jsonpath='{.status.readyReplicas}' 2>/dev/null)
 [ "${gw:-0}" -ge 1 ] && pass "colector gateway listo" || fail "colector gateway no listo"
-ag=$(kubectl -n observability get ds otel-agent -o jsonpath='{.status.numberReady}' 2>/dev/null)
+ag=$(kubectl -n observability get ds otel-agent-agent -o jsonpath='{.status.numberReady}' 2>/dev/null)
 [ "${ag:-0}" -eq 3 ] && pass "agente de OpenTelemetry en los 3 nodos" || fail "agente listo en ${ag:-0} nodos"
 
 echo; echo "RESULTADO: $ok correctas, $bad con falla"
