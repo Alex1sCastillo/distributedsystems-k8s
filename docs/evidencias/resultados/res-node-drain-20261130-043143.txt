@@ -1,0 +1,78 @@
+[04:31:53] Inyectando falla: node-drain
+node/k3s-vm2 cordoned
+Warning: ignoring DaemonSet-managed Pods: metallb-system/metallb-speaker-6sh6g, observability/otel-agent-agent-mrgxw
+evicting pod flux-system/helm-controller-65b6868577-hvqql
+evicting pod mariadb/mariadb-operator-webhook-85bf77cb-48kh2
+evicting pod mongodb/mongodb-kubernetes-operator-6fc954b75f-6w2l7
+evicting pod mongodb/store-mongo-1
+evicting pod redis/redis-sentinel-0
+evicting pod store/store-api-64ff576c8c-c5dwz
+evicting pod redis/redis-replication-1
+evicting pod flux-system/source-controller-56d969fcf9-28hsb
+evicting pod store/store-worker-757f7d55c7-2p2sv
+evicting pod kube-system/traefik-68df944ff7-pkqxt
+evicting pod store/store-web-85f467dfc8-mtcn4
+evicting pod mariadb/mariadb-operator-cert-controller-585c6cd574-5szbg
+evicting pod mariadb/store-galera-2
+evicting pod mariadb/mysqld-exporter-6c44f694d4-qk4c4
+evicting pod messaging/rabbitmq-server-2
+I1130 04:31:56.127170  471939 request.go:754] "Waited before sending request" delay="1.034155258s" reason="client-side throttling, not priority and fairness" verb="GET" URL="https://192.168.1.201:6443/api/v1/namespaces/mongodb/pods/store-mongo-1"
+pod/helm-controller-65b6868577-hvqql evicted
+pod/redis-replication-1 evicted
+pod/source-controller-56d969fcf9-28hsb evicted
+pod/store-web-85f467dfc8-mtcn4 evicted
+pod/store-galera-2 evicted
+pod/mysqld-exporter-6c44f694d4-qk4c4 evicted
+pod/mariadb-operator-cert-controller-585c6cd574-5szbg evicted
+pod/mongodb-kubernetes-operator-6fc954b75f-6w2l7 evicted
+pod/redis-sentinel-0 evicted
+pod/mariadb-operator-webhook-85bf77cb-48kh2 evicted
+pod/rabbitmq-server-2 evicted
+pod/traefik-68df944ff7-pkqxt evicted
+pod/store-mongo-1 evicted
+pod/store-worker-757f7d55c7-2p2sv evicted
+pod/store-api-64ff576c8c-c5dwz evicted
+node/k3s-vm2 drained
+node/k3s-vm2 uncordoned
+
+===== RESUMEN =====
+Peticiones: 383 | correctas: 381 | fallidas: 2
+Disponibilidad: 99.48 %
+Caidas: 1 | caida mas larga: ~2 s
+Latencia (s): media 0.212 | p50 0.311 | p95 0.323 | p99 0.390
+Pods web que respondieron: store-web-85f467dfc8-4wv67 store-web-85f467dfc8-cnxbm store-web-85f467dfc8-h7bb6 store-web-85f467dfc8-mtcn4 
+Pods API que respondieron: store-api-64ff576c8c-757tg store-api-64ff576c8c-bm29q store-api-64ff576c8c-c5dwz store-api-64ff576c8c-mbr9k store-api-64ff576c8c-nfxjk 
+CSV: perf/results/res-node-drain-20261130-043143.csv
+[04:36:43] Estado final de los pods:
+mariadb    mariadb-operator-64f667c8cd-9wrgt                  1/1  Running  2d3h
+mariadb    mariadb-operator-cert-controller-585c6cd574-hdql2  1/1  Running  k3s-laptop
+mariadb    mariadb-operator-webhook-85bf77cb-4vbxn            1/1  Running  k3s-laptop
+mariadb    mysqld-exporter-6c44f694d4-vxcrx                   3/3  Running  k3s-laptop
+mariadb    proxysql-7548d5c756-hrkpd                          1/1  Running  39h
+mariadb    proxysql-7548d5c756-njckd                          1/1  Running  k3s-vm1
+mariadb    store-galera-0                                     2/2  Running  k3s-laptop
+mariadb    store-galera-1                                     2/2  Running  k3s-vm1
+mariadb    store-galera-2                                     2/2  Running  k3s-vm2
+messaging  rabbitmq-server-0                                  1/1  Running  k3s-laptop
+messaging  rabbitmq-server-1                                  1/1  Running  k3s-vm1
+messaging  rabbitmq-server-2                                  1/1  Running  k3s-vm2
+mongodb    mongodb-kubernetes-operator-6fc954b75f-qzct7       1/1  Running  k3s-laptop
+mongodb    store-mongo-0                                      2/2  Running  39h
+mongodb    store-mongo-1                                      2/2  Running  k3s-vm2
+mongodb    store-mongo-2                                      2/2  Running  k3s-vm1
+redis      redis-operator-7586c5589f-9wv4t                    1/1  Running  2d3h
+redis      redis-replication-0                                1/1  Running  k3s-vm1
+redis      redis-replication-1                                1/1  Running  k3s-vm2
+redis      redis-replication-2                                1/1  Running  39h
+redis      redis-sentinel-0                                   1/1  Running  k3s-laptop
+redis      redis-sentinel-1                                   1/1  Running  39h
+redis      redis-sentinel-2                                   1/1  Running  39h
+store      store-api-64ff576c8c-757tg                         1/1  Running  k3s-vm1
+store      store-api-64ff576c8c-bm29q                         1/1  Running  k3s-vm1
+store      store-api-64ff576c8c-mbr9k                         1/1  Running  k3s-laptop
+store      store-api-64ff576c8c-nfxjk                         1/1  Running  k3s-laptop
+store      store-web-85f467dfc8-4wv67                         1/1  Running  k3s-laptop
+store      store-web-85f467dfc8-cnxbm                         1/1  Running  k3s-vm1
+store      store-web-85f467dfc8-h7bb6                         1/1  Running  k3s-laptop
+store      store-worker-757f7d55c7-r75zg                      1/1  Running  k3s-laptop
+store      store-worker-757f7d55c7-rzk42                      1/1  Running  k3s-vm1

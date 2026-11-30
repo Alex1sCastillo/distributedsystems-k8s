@@ -1,0 +1,49 @@
+[03:52:51] Inyectando falla: web-pod
+pod "store-web-85f467dfc8-229xn" deleted from store namespace
+
+===== RESUMEN =====
+Peticiones: 210 | correctas: 210 | fallidas: 0
+Disponibilidad: 100.00 %
+Caidas: 0 | caida mas larga: ~0 s
+Latencia (s): media 0.013 | p50 0.011 | p95 0.018 | p99 0.056
+Pods web que respondieron: store-web-85f467dfc8-229xn store-web-85f467dfc8-4wv67 store-web-85f467dfc8-c4kb5 store-web-85f467dfc8-cnxbm store-web-85f467dfc8-mtcn4 store-web-85f467dfc8-nbjq9 store-web-85f467dfc8-s8xsx 
+Pods API que respondieron: store-api-64ff576c8c-7mql4 store-api-64ff576c8c-c5dwz store-api-64ff576c8c-mbr9k store-api-64ff576c8c-qjf9n store-api-64ff576c8c-qzwsm store-api-64ff576c8c-ss7f7 
+CSV: perf/results/res-web-pod-20261130-035241.csv
+[03:54:41] Estado final de los pods:
+mariadb    mariadb-operator-64f667c8cd-9wrgt                  1/1  Running  2d3h
+mariadb    mariadb-operator-cert-controller-585c6cd574-5szbg  1/1  Running  2d3h
+mariadb    mariadb-operator-webhook-85bf77cb-48kh2            1/1  Running  2d3h
+mariadb    mysqld-exporter-6c44f694d4-qk4c4                   3/3  Running  39h
+mariadb    proxysql-7548d5c756-bvh8n                          1/1  Running  39h
+mariadb    proxysql-7548d5c756-hrkpd                          1/1  Running  39h
+mariadb    store-galera-0                                     2/2  Running  k3s-laptop
+mariadb    store-galera-1                                     2/2  Running  k3s-vm1
+mariadb    store-galera-2                                     2/2  Running  4h15m
+messaging  rabbitmq-server-0                                  1/1  Running  k3s-laptop
+messaging  rabbitmq-server-1                                  1/1  Running  k3s-vm1
+messaging  rabbitmq-server-2                                  1/1  Running  3h59m
+mongodb    mongodb-kubernetes-operator-6fc954b75f-6w2l7       1/1  Running  39h
+mongodb    store-mongo-0                                      2/2  Running  39h
+mongodb    store-mongo-1                                      2/2  Running  39h
+mongodb    store-mongo-2                                      2/2  Running  39h
+redis      redis-operator-7586c5589f-9wv4t                    1/1  Running  2d3h
+redis      redis-replication-0                                1/1  Running  39h
+redis      redis-replication-1                                1/1  Running  39h
+redis      redis-replication-2                                1/1  Running  39h
+redis      redis-sentinel-0                                   1/1  Running  39h
+redis      redis-sentinel-1                                   1/1  Running  39h
+redis      redis-sentinel-2                                   1/1  Running  39h
+store      store-api-64ff576c8c-7mql4                         1/1  Running  k3s-vm1
+store      store-api-64ff576c8c-c5dwz                         1/1  Running  k3s-vm2
+store      store-api-64ff576c8c-mbr9k                         1/1  Running  k3s-laptop
+store      store-api-64ff576c8c-qjf9n                         1/1  Running  k3s-laptop
+store      store-api-64ff576c8c-qzwsm                         1/1  Running  k3s-vm2
+store      store-api-64ff576c8c-ss7f7                         1/1  Running  k3s-vm1
+store      store-web-85f467dfc8-4wv67                         1/1  Running  k3s-laptop
+store      store-web-85f467dfc8-c4kb5                         1/1  Running  k3s-laptop
+store      store-web-85f467dfc8-cnxbm                         1/1  Running  k3s-vm1
+store      store-web-85f467dfc8-mtcn4                         1/1  Running  165m
+store      store-web-85f467dfc8-nbjq9                         1/1  Running  k3s-vm2
+store      store-web-85f467dfc8-s8xsx                         1/1  Running  k3s-vm1
+store      store-worker-757f7d55c7-tntmp                      1/1  Running  k3s-laptop
+store      store-worker-757f7d55c7-xcqj2                      1/1  Running  k3s-vm2

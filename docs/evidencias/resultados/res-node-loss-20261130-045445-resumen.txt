@@ -1,0 +1,8 @@
+
+===== RESUMEN =====
+Peticiones: 499 | correctas: 498 | fallidas: 1
+Disponibilidad: 99.80 %
+Caidas: 1 | caida mas larga: ~1 s
+Latencia (s): media 0.277 | p50 0.313 | p95 0.325 | p99 0.346
+Pods web que respondieron: store-web-85f467dfc8-4wv67 store-web-85f467dfc8-cnxbm store-web-85f467dfc8-h7bb6 
+Pods API que respondieron: store-api-64ff576c8c-bm29q store-api-64ff576c8c-mbr9k store-api-64ff576c8c-nfxjk 

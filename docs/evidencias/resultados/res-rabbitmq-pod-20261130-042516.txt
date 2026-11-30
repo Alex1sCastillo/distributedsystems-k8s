@@ -1,0 +1,44 @@
+[04:25:26] Inyectando falla: rabbitmq-pod
+pod "rabbitmq-server-0" deleted from messaging namespace
+
+===== RESUMEN =====
+Peticiones: 219 | correctas: 219 | fallidas: 0
+Disponibilidad: 100.00 %
+Caidas: 0 | caida mas larga: ~0 s
+Latencia (s): media 0.261 | p50 0.314 | p95 0.319 | p99 0.373
+Pods web que respondieron: store-web-85f467dfc8-4wv67 store-web-85f467dfc8-cnxbm store-web-85f467dfc8-mtcn4 
+Pods API que respondieron: store-api-64ff576c8c-bm29q store-api-64ff576c8c-c5dwz store-api-64ff576c8c-mbr9k store-api-64ff576c8c-qjf9n 
+CSV: perf/results/res-rabbitmq-pod-20261130-042516.csv
+[04:28:16] Estado final de los pods:
+mariadb    mariadb-operator-64f667c8cd-9wrgt                  1/1  Running      2d3h
+mariadb    mariadb-operator-cert-controller-585c6cd574-5szbg  1/1  Running      2d3h
+mariadb    mariadb-operator-webhook-85bf77cb-48kh2            1/1  Running      2d3h
+mariadb    mysqld-exporter-6c44f694d4-qk4c4                   3/3  Running      39h
+mariadb    proxysql-7548d5c756-hrkpd                          1/1  Running      39h
+mariadb    proxysql-7548d5c756-njckd                          1/1  Running      k3s-vm1
+mariadb    store-galera-0                                     2/2  Running      k3s-laptop
+mariadb    store-galera-1                                     2/2  Running      k3s-vm1
+mariadb    store-galera-2                                     2/2  Running      4h49m
+messaging  rabbitmq-server-0                                  1/1  Running      k3s-laptop
+messaging  rabbitmq-server-1                                  1/1  Running      k3s-vm1
+messaging  rabbitmq-server-2                                  1/1  Running      4h33m
+mongodb    mongodb-kubernetes-operator-6fc954b75f-6w2l7       1/1  Running      39h
+mongodb    store-mongo-0                                      2/2  Running      39h
+mongodb    store-mongo-1                                      2/2  Running      39h
+mongodb    store-mongo-2                                      2/2  Running      k3s-vm1
+redis      redis-operator-7586c5589f-9wv4t                    1/1  Running      2d3h
+redis      redis-replication-0                                1/1  Running      k3s-vm1
+redis      redis-replication-1                                1/1  Running      39h
+redis      redis-replication-2                                1/1  Running      39h
+redis      redis-sentinel-0                                   1/1  Running      39h
+redis      redis-sentinel-1                                   1/1  Running      39h
+redis      redis-sentinel-2                                   1/1  Running      39h
+store      store-api-64ff576c8c-bm29q                         1/1  Running      k3s-vm1
+store      store-api-64ff576c8c-c5dwz                         1/1  Running      k3s-vm2
+store      store-api-64ff576c8c-mbr9k                         1/1  Running      k3s-laptop
+store      store-api-64ff576c8c-qjf9n                         0/1  Terminating  k3s-laptop
+store      store-web-85f467dfc8-4wv67                         1/1  Running      k3s-laptop
+store      store-web-85f467dfc8-cnxbm                         1/1  Running      k3s-vm1
+store      store-web-85f467dfc8-mtcn4                         1/1  Running      3h18m
+store      store-worker-757f7d55c7-tntmp                      1/1  Running      k3s-laptop
+store      store-worker-757f7d55c7-xcqj2                      1/1  Running      k3s-vm2

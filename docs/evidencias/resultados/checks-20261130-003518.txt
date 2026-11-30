@@ -1,0 +1,56 @@
+Verificacion base K3s - 2026-11-30 00:35:18
+
+== 1. Nodos
+  [OK]     3 nodos Ready
+           k3s-laptop   Ready   192.168.1.90    wifi
+           k3s-vm1      Ready   192.168.1.201   wired
+           k3s-vm2      Ready   192.168.1.202   wired
+
+== 2. Flux (GitOps)
+  [OK]     todas las Kustomizations de Flux en Ready
+
+== 3. Pods
+  [OK]     todos los pods Running o Completed
+           store-web repartido en 2 nodo(s)
+           store-api repartido en 2 nodo(s)
+           store-worker repartido en 2 nodo(s)
+
+== 4. API de punta a punta (IP virtual -> Traefik -> web -> API)
+  [OK]     GET http://tienda.lab/api/health -> 200
+  [OK]     las peticiones se repartieron entre 3 pods web
+  [OK]     las peticiones se repartieron entre 2 pods de API
+  [OK]     HTTPS (cert-manager) responde 200
+
+== 5. MariaDB Galera
+  [OK]     MariaDB store-galera Ready (primario: store-galera-0)
+  [OK]     wsrep_cluster_size = 3
+
+== 6. ProxySQL (lecturas y escrituras)
+  [OK]     5 entradas ONLINE en runtime_mysql_servers
+           10	store-galera-0	ONLINE
+           10	store-galera-1	SHUNNED
+           10	store-galera-2	SHUNNED
+           11	store-galera-1	ONLINE
+           11	store-galera-2	ONLINE
+           20	store-galera-1	ONLINE
+           20	store-galera-2	ONLINE
+
+== 7. MongoDB replica set
+  [OK]     replica set con 3 miembros, primario: store-mongo-2
+
+== 8. Redis + Sentinel
+  [OK]     Sentinel conoce al maestro (10.42.0.37)
+  [OK]     1a consulta tras limpiar: cache miss
+  [OK]     2a consulta: cache hit
+
+== 9. RabbitMQ + worker
+  [OK]     RabbitMQ con 3 nodos corriendo
+  [OK]     POST resena -> 202 (en cola)
+  [OK]     el worker guardo la resena en MongoDB (1 s)
+
+== 10. Observabilidad
+  [OK]     Grafana responde en https://grafana.lab
+  [OK]     colector gateway listo
+  [OK]     agente de OpenTelemetry en los 3 nodos
+
+RESULTADO: 20 correctas, 0 con falla

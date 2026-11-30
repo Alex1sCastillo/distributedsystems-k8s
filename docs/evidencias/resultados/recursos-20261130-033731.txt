@@ -1,0 +1,70 @@
+== Nodos
+NAME         CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+k3s-laptop   5485m        68%      7074Mi          45%         
+k3s-vm1      1960m        49%      4976Mi          52%         
+k3s-vm2      1535m        38%      3924Mi          41%         
+
+== Pods (todos los namespaces, ordenados por memoria)
+NAMESPACE         NAME                                                CPU(cores)   MEMORY(bytes)   
+observability     lgtm-84ddc86799-lhdbm                               523m         1535Mi          
+mongodb           store-mongo-1                                       36m          409Mi           
+mariadb           store-galera-2                                      5m           296Mi           
+mariadb           store-galera-1                                      4m           289Mi           
+mongodb           store-mongo-0                                       148m         271Mi           
+observability     otel-agent-agent-mrgxw                              34m          231Mi           
+perf              k6-soak-20261130032828-n5zlj                        1178m        217Mi           
+kube-system       traefik-68df944ff7-pkqxt                            384m         215Mi           
+mariadb           store-galera-0                                      8m           202Mi           
+mongodb           store-mongo-2                                       32m          179Mi           
+flux-system       kustomize-controller-7dd8f89fb4-tw7rp               2m           158Mi           
+messaging         rabbitmq-server-2                                   6m           135Mi           
+flux-system       source-controller-56d969fcf9-28hsb                  2m           135Mi           
+mariadb           proxysql-7548d5c756-bvh8n                           8m           130Mi           
+messaging         rabbitmq-server-0                                   12m          128Mi           
+metallb-system    metallb-speaker-6sh6g                               8m           126Mi           
+observability     otel-agent-agent-5mfq6                              113m         120Mi           
+kube-system       traefik-68df944ff7-pgx92                            374m         119Mi           
+messaging         rabbitmq-server-1                                   7m           115Mi           
+mariadb           proxysql-7548d5c756-hrkpd                           17m          104Mi           
+flux-system       helm-controller-65b6868577-hvqql                    2m           103Mi           
+store             store-api-64ff576c8c-qjf9n                          565m         98Mi            
+store             store-api-64ff576c8c-lw4rf                          158m         95Mi            
+store             store-api-64ff576c8c-f4xxc                          117m         94Mi            
+store             store-api-64ff576c8c-mbr9k                          637m         94Mi            
+observability     otel-gateway-585f956877-dq2kl                       83m          85Mi            
+store             store-api-64ff576c8c-c5dwz                          121m         83Mi            
+mongodb           mongodb-kubernetes-operator-6fc954b75f-6w2l7        2m           83Mi            
+store             store-api-64ff576c8c-pjwns                          223m         82Mi            
+mariadb           mariadb-operator-64f667c8cd-9wrgt                   5m           81Mi            
+metallb-system    metallb-speaker-2c4cf                               14m          81Mi            
+mariadb           mariadb-operator-webhook-85bf77cb-48kh2             1m           79Mi            
+store             store-worker-757f7d55c7-xcqj2                       6m           79Mi            
+store             store-worker-757f7d55c7-tntmp                       57m          72Mi            
+metallb-system    metallb-speaker-cgdzz                               7m           71Mi            
+observability     otel-agent-agent-rlxxx                              29m          63Mi            
+flux-system       image-automation-controller-5f6597f754-wqb9q        2m           62Mi            
+store             store-web-85f467dfc8-mtcn4                          67m          55Mi            
+metallb-system    metallb-controller-7bbf647d7-q4c54                  4m           53Mi            
+flux-system       notification-controller-78769f74b5-tcmls            4m           53Mi            
+store             store-web-85f467dfc8-4wv67                          111m         52Mi            
+store             store-web-85f467dfc8-vpmcx                          113m         51Mi            
+cert-manager      cert-manager-cainjector-7bd848b797-rd2fd            2m           42Mi            
+rabbitmq-system   rabbitmq-cluster-operator-6b8c4cdb74-mhsjs          4m           40Mi            
+redis             redis-operator-7586c5589f-9wv4t                     12m          39Mi            
+flux-system       image-reflector-controller-fb976b754-9dtk6          2m           38Mi            
+mariadb           mysqld-exporter-6c44f694d4-qk4c4                    4m           38Mi            
+cert-manager      cert-manager-5b54d78f89-w4snb                       1m           35Mi            
+redis             redis-replication-1                                 6m           28Mi            
+cert-manager      cert-manager-webhook-69fcbc695d-fnhzr               1m           28Mi            
+store             store-web-85f467dfc8-2zmp8                          68m          27Mi            
+store             store-web-85f467dfc8-bvzvq                          66m          26Mi            
+store             store-web-85f467dfc8-cnxbm                          70m          26Mi            
+kube-system       metrics-server-778c4649b4-w2kxb                     5m           24Mi            
+redis             redis-sentinel-0                                    5m           21Mi            
+kube-system       local-path-provisioner-56c6584955-6mmbv             1m           18Mi            
+mariadb           mariadb-operator-cert-controller-585c6cd574-5szbg   1m           17Mi            
+kube-system       coredns-577d995dff-qxfr2                            4m           16Mi            
+redis             redis-replication-2                                 14m          13Mi            
+redis             redis-sentinel-1                                    16m          11Mi            
+redis             redis-replication-0                                 71m          8Mi             
+redis             redis-sentinel-2                                    6m           3Mi             
