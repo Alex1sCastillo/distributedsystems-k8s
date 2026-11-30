@@ -99,6 +99,7 @@ export function createApp(deps) {
         200,
         {
           service: "store-catalog-api",
+          version: "2.1.0",
           node: config.nodeName,
           products: "/products/cheapest",
           reviews: "/products/{sku}/reviews",
