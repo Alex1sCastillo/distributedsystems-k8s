@@ -29,11 +29,12 @@ case "$SCENARIO" in
     kubectl -n mariadb delete pod "$primary" --wait=false ;;
   mongo-primary)
     primary="$(kubectl -n mongodb exec store-mongo-0 -c mongod -- mongosh --quiet --eval 'db.hello().primary' 2>/dev/null | cut -d. -f1 || true)"
+primary=$(printf "%s\n" "$primary" | grep -oE "store-mongo-[0-9]+" | tail -n1)
     say "Primario actual de MongoDB: ${primary:-desconocido}"
     kubectl -n mongodb delete pod "${primary:-store-mongo-0}" --wait=false ;;
   redis-master)
-    ip="$(kubectl -n redis exec redis-sentinel-0 -- redis-cli -p 26379 SENTINEL get-master-addr-by-name myMaster | head -1)"
-    pod="$(kubectl -n redis get pods -o wide --no-headers | awk -v ip="$ip" '$6 == ip {print $1}')"
+    ip="$(kubectl -n redis exec redis-sentinel-0 -- redis-cli -p 26379 SENTINEL get-master-addr-by-name myMaster | head -1 | tr -d '\r')"
+    pod="$(kubectl -n redis get pods -o wide --no-headers | awk -v ip="$ip" '{for(i=1;i<=NF;i++) if($i==ip) print $1}')"
     say "Maestro de Redis: $pod ($ip)"
     kubectl -n redis delete pod "$pod" --wait=false ;;
   rabbitmq-pod) kubectl -n messaging delete pod rabbitmq-server-0 --wait=false ;;
