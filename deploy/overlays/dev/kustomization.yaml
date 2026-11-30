@@ -10,6 +10,6 @@ images:
   - name: ghcr.io/alex1scastillo/store-api
     newTag: main-4058809-20261128042934 # {"$imagepolicy": "flux-system:store-api:tag"}
   - name: ghcr.io/alex1scastillo/store-web
-    newTag: main # {"$imagepolicy": "flux-system:store-web:tag"}
+    newTag: main-4058809-20261128042938 # {"$imagepolicy": "flux-system:store-web:tag"}
   - name: ghcr.io/alex1scastillo/store-worker
-    newTag: main # {"$imagepolicy": "flux-system:store-worker:tag"}
+    newTag: main-4058809-20261128042934 # {"$imagepolicy": "flux-system:store-worker:tag"}
