@@ -1,11 +1,11 @@
 # Imagen de la API: multi-etapa, minima y sin root.
 # Base fijada por version exacta (Dependabot propone las actualizaciones).
-FROM node:22.23.5-alpine3.24 AS deps
+FROM node:26.14.0-alpine3.24 AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
-FROM node:22.23.5-alpine3.24
+FROM node:26.14.0-alpine3.24
 ENV NODE_ENV=production
 WORKDIR /app
 # npm, npx, corepack y yarn solo sirven para instalar (etapa "deps"). Se quitan de la imagen final:
