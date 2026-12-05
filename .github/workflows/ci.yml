@@ -20,8 +20,8 @@ jobs:
       matrix:
         service: [application, worker]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Instalar dependencias
@@ -37,8 +37,8 @@ jobs:
   web-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - working-directory: web
@@ -60,10 +60,10 @@ jobs:
             context: .
             file: worker/Dockerfile
     steps:
-      - uses: actions/checkout@v5
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       - name: Construir imagen (sin publicar)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
@@ -103,8 +103,8 @@ jobs:
   iac:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: opentofu/setup-opentofu@v1
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
       - name: tofu fmt
         run: tofu fmt -check -recursive infra/terraform
       - name: tofu validate (dev y prod)
@@ -113,7 +113,7 @@ jobs:
             tofu -chdir=infra/terraform/envs/$env init -backend=false -input=false
             tofu -chdir=infra/terraform/envs/$env validate
           done
-      - uses: terraform-linters/setup-tflint@v5
+      - uses: terraform-linters/setup-tflint@v6
       - name: tflint
         working-directory: infra/terraform
         run: |
@@ -129,7 +129,7 @@ jobs:
   manifests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Instalar kustomize y kubeconform
         run: |
           sudo rm -f /usr/local/bin/kustomize && curl -sSL "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash -s -- 5.7.1 /usr/local/bin
