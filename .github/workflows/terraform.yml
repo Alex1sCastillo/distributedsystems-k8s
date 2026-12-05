@@ -22,7 +22,7 @@ jobs:
     env:
       TF_VAR_github_token: ${{ secrets.FLUX_GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Copiar variables locales del runner
         run: cp "$HOME/.config/store-lab/terraform.tfvars" terraform.tfvars
       - run: tofu init -input=false
@@ -36,7 +36,7 @@ jobs:
           tofu plan -no-color -input=false $STATE | tee plan.txt
       - name: Comentar el plan en el PR
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');
@@ -58,7 +58,7 @@ jobs:
     env:
       TF_VAR_github_token: ${{ secrets.FLUX_GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: cp "$HOME/.config/store-lab/terraform.tfvars" terraform.tfvars
       - run: tofu init -input=false
       - name: tofu apply
